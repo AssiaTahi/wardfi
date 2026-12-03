@@ -1,0 +1,20 @@
+{
+  "network": "hedera",
+  "chainId": 296,
+  "deployedAt": "2026-12-03T18:26:08.184Z",
+  "accounts": {
+    "owner": "0x205f9189DF4A8Aa8e679609b4b8f7fC325aB313E",
+    "agent": "0xE3D9F202D0dc811628Ba7923721Ed1fAa56D4421",
+    "liquidator": "0x42297954bBa869495102C8B94C50c902d7aC1989",
+    "feeder": "0x9F43C77d3D2340A45889550C3eA0B95ca934252b"
+  },
+  "contracts": {
+    "usdc": "0x5047f703749BA6748C08eBB41f5C6f68C3a85a84",
+    "weth": "0x001be84eae8495A91eA1A423ebA2317A8f746432",
+    "oracle": "0x6C7b5FaF7Df5bfE4247d56F1d184b15b2971Ba3b",
+    "lend": "0x828D98b2a3F3761392B37aE2d1631eb35Ac9bA80",
+    "pool": "0x946907A66D83bB954B53982343A14477590141b2",
+    "vault": "0x70e8Fe1f18477be0bCCd00ec7EEB5a930F99FfD4",
+    "unprotectedVault": "0x22a8C0C60FeeEa08e52d6A73609c23563C540Dd7"
+  }
+}
