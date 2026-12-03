@@ -3,7 +3,23 @@ const { ethers } = require("./config");
 
 const MAX = ethers.MaxUint256;
 
+// Retry transient JSON-RPC relay errors (e.g. "missing revert data").
+async function withRetry(fn, tries = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (i >= tries) throw e;
+      await new Promise((r) => setTimeout(r, 1000 * i));
+    }
+  }
+}
+
 async function readState(c, vault) {
+  return withRetry(() => readOnce(c, vault));
+}
+
+async function readOnce(c, vault) {
   const [hf, debt, coll, budget, allowance, needed, price, mode, updatedAt, rW, rU, paused] = await Promise.all([
     vault.healthFactor(),
     vault.debt(),
@@ -35,4 +51,4 @@ async function readState(c, vault) {
   };
 }
 
-module.exports = { readState };
+module.exports = { readState, withRetry };

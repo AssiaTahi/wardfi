@@ -69,6 +69,13 @@ async function handle(s) {
   if (s.hf >= T.ACT) return;
   if (s.paused) return;
 
+  // Pool mid-update (oracle moved, pool not re-centred yet): wait one tick unless critical
+  const poolPrice = s.pool.usdc / s.pool.weth;
+  if (Math.abs(poolPrice / s.price - 1) > 0.03 && s.hf >= T.CRITICAL) {
+    console.log(`   pool price $${poolPrice.toFixed(2)} vs oracle $${s.price} — waiting for the pool to settle`);
+    return;
+  }
+
   const emergency = s.hf < T.EMERGENCY;
   if (!emergency && now - mem.lastActionAt < COOLDOWN_S) return;
 

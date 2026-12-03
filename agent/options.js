@@ -77,7 +77,7 @@ function computeOptions(s, ctx) {
       const w = wethToSellFor(target, s);
       if (w == null || w <= 0) continue;
       const out = poolOut(w, s.pool);
-      const slippage = 1 - out / (w * s.price);
+      const slippage = Math.max(0, 1 - out / (w * s.price)); // vs oracle price
       if (slippage > LIQ.MAX_SLIPPAGE - 0.005) continue; // contract would refuse
       options.push({
         option_id: `deleverage_${Math.round(target * 100)}`,
@@ -85,8 +85,9 @@ function computeOptions(s, ctx) {
         amount_weth: w,
         target_hf: target,
         hf_after: r3(target),
-        cost_usd: r2(w * s.price - out),
-        note: `Sell ${w.toFixed(4)} WETH in the pool for ~${r2(out)} USDC (fee+slippage ${(slippage * 100).toFixed(2)}%), repay debt.`,
+        cost_usd: r2(w * s.price * slippage),
+        cost_pct_of_sale: r2(slippage * 100),
+        note: `Sell ${w.toFixed(4)} WETH (~${r2(w * s.price)} USD at oracle price) in the pool for ~${r2(out)} USDC; fee+slippage ${(slippage * 100).toFixed(2)}% = ${r2(w * s.price * slippage)} USD; repay debt.`,
       });
       break; // highest reachable target only
     }
