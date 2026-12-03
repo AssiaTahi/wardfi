@@ -16,5 +16,6 @@
     "pool": "0x946907A66D83bB954B53982343A14477590141b2",
     "vault": "0x70e8Fe1f18477be0bCCd00ec7EEB5a930F99FfD4",
     "unprotectedVault": "0x22a8C0C60FeeEa08e52d6A73609c23563C540Dd7"
-  }
+  },
+  "hcsTopicId": "0.0.11717279"
 }

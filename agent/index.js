@@ -1,0 +1,172 @@
+// WardFi guardian agent: monitor → compute options → LLM decides → simulate → act → notify → log (HCS).
+// Usage: node agent/index.js
+const fs = require("fs");
+const path = require("path");
+const { ROOT, deployments, provider, wallet, contracts, T, ethers } = require("./config");
+const { readState } = require("./state");
+const { computeOptions } = require("./options");
+const { decide, MODEL } = require("./brain");
+const { notify } = require("./notify");
+const hcs = require("./hcs");
+
+const TICK_MS = Number(process.env.AGENT_TICK_MS || 8000);
+const COOLDOWN_S = Number(process.env.AGENT_COOLDOWN_S || 60);
+const ASK_WAIT_S = Number(process.env.AGENT_ASK_WAIT_S || 600);
+const HEARTBEAT_S = 60;
+const TOPIC = process.env.HCS_TOPIC_ID || deployments.hcsTopicId;
+const STATE_FILE = path.join(ROOT, "state", "agent.json");
+
+const agent = wallet("AGENT_PRIVATE_KEY");
+const c = contracts(agent);
+
+const mem = {
+  alertArmed: true,
+  lastActionAt: 0,
+  lastHeartbeat: 0,
+  pendingAskUntil: 0,
+  lowHbarWarned: false,
+  lowBudgetWarned: false,
+  initialBudget: null,
+  priceHistory: [],
+  decisions: [],
+};
+
+const fmt = (x, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : "∞");
+
+function persist(s, extra = {}) {
+  fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
+  fs.writeFileSync(
+    STATE_FILE,
+    JSON.stringify({ updatedAt: Date.now(), model: MODEL, topic: TOPIC, state: { ...s, raw: undefined }, decisions: mem.decisions.slice(-20), ...extra }, null, 2)
+  );
+}
+
+async function execute(choice) {
+  if (choice.action === "repay") {
+    const amt = ethers.parseUnits(choice.amount_usdc.toFixed(6), 6);
+    await c.vault.rescueRepay.staticCall(amt); // simulate first
+    const tx = await c.vault.rescueRepay(amt, { gasLimit: 1_500_000 });
+    return (await tx.wait()).hash;
+  }
+  if (choice.action === "deleverage") {
+    const w = ethers.parseEther(choice.amount_weth.toFixed(18));
+    await c.vault.rescueDeleverage.staticCall(w); // simulate first
+    const tx = await c.vault.rescueDeleverage(w, { gasLimit: 2_000_000 });
+    return (await tx.wait()).hash;
+  }
+  return null;
+}
+
+async function handle(s) {
+  const now = Date.now() / 1000;
+
+  // Anti-burst alerting
+  if (s.hf < T.ALERT && mem.alertArmed) {
+    mem.alertArmed = false;
+    await notify(`⚠️ HF ${fmt(s.hf)} < ${T.ALERT} — WardFi is watching closely (ETH $${s.price}, ${s.priceMode}).`);
+  } else if (s.hf > T.REARM) mem.alertArmed = true;
+
+  if (s.hf >= T.ACT) return;
+  if (s.paused) return;
+
+  const emergency = s.hf < T.EMERGENCY;
+  if (!emergency && now - mem.lastActionAt < COOLDOWN_S) return;
+
+  // Waiting for the owner (budget exhausted, 1.02 ≤ HF < 1.05)
+  if (mem.pendingAskUntil) {
+    if (s.hf >= T.EMERGENCY || s.budget > 0.01) mem.pendingAskUntil = 0; // resolved
+    else if (s.hf >= T.CRITICAL && now < mem.pendingAskUntil) return; // keep waiting, keep watching
+    else mem.pendingAskUntil = 0; // HF < 1.02 or timeout → act now
+  }
+
+  const { options } = computeOptions(s, mem);
+  let opts = options;
+  // While waiting has expired or HF < 1.02, asking again is not an option
+  if (s.hf < T.CRITICAL) opts = opts.filter((o) => o.action !== "ask_owner");
+
+  const d = await decide(s, opts, mem);
+  const record = {
+    t: new Date().toISOString(),
+    hf: Number(fmt(s.hf, 4)),
+    price: s.price,
+    priceMode: s.priceMode,
+    budget: Number(s.budget.toFixed(2)),
+    options: opts.map((o) => ({ id: o.option_id, hf_after: o.hf_after, cost: o.cost_usd, exp_penalty: o.expected_penalty_usd })),
+    choice: d.choice.option_id,
+    reason: d.reason,
+    by: d.by,
+  };
+  console.log(`🧠 ${d.by}: ${d.choice.option_id} — ${d.reason}`);
+
+  try {
+    if (d.choice.action === "ask_owner") {
+      mem.pendingAskUntil = now + ASK_WAIT_S;
+      await notify(`🙋 Budget exhausted, HF ${fmt(s.hf)}. Please top up the rescue budget. Waiting up to ${ASK_WAIT_S / 60} min — I will deleverage at once if HF < ${T.CRITICAL}.`);
+    } else if (d.choice.action !== "none") {
+      let tx;
+      try {
+        tx = await execute(d.choice);
+      } catch (e) {
+        // Sale refused (slippage / oversell): retry with the next lower target
+        if (d.choice.action !== "deleverage") throw e;
+        const { options: retry } = computeOptions({ ...s, pool: { ...s.pool, weth: s.pool.weth * 0.8, usdc: s.pool.usdc * 0.8 } }, mem);
+        const next = retry.find((o) => o.action === "deleverage" && o.target_hf < d.choice.target_hf);
+        if (!next) throw e;
+        record.retry = next.option_id;
+        tx = await execute(next);
+      }
+      record.tx = tx;
+      mem.lastActionAt = now;
+      const after = await readState(c, c.vault);
+      record.hfAfter = Number(fmt(after.hf, 4));
+      await notify(`🛡️ ${d.choice.option_id}: HF ${fmt(s.hf)} → ${fmt(after.hf)}. ${d.reason} https://hashscan.io/testnet/transaction/${tx}`);
+    }
+  } catch (e) {
+    record.error = (e.shortMessage || e.message || String(e)).slice(0, 200);
+    console.log("❌ action failed:", record.error);
+  }
+
+  record.hcsSeq = await hcs.log(TOPIC, { type: "decision", ...record });
+  mem.decisions.push(record);
+}
+
+async function ops(s) {
+  const now = Date.now() / 1000;
+  if (mem.initialBudget == null) mem.initialBudget = s.budget;
+  if (!mem.lowBudgetWarned && mem.initialBudget > 0 && s.budget < 0.3 * mem.initialBudget) {
+    mem.lowBudgetWarned = true;
+    await notify(`💰 Rescue budget below 30%: ${s.budget.toFixed(2)} USDC left.`);
+  }
+  const hbar = Number(ethers.formatEther(await provider.getBalance(agent.address)));
+  if (!mem.lowHbarWarned && hbar < 10) {
+    mem.lowHbarWarned = true;
+    await notify(`⛽ Agent HBAR balance low: ${hbar.toFixed(2)} HBAR.`);
+  }
+  if (now - mem.lastHeartbeat >= HEARTBEAT_S) {
+    mem.lastHeartbeat = now;
+    await hcs.log(TOPIC, { type: "heartbeat", t: new Date().toISOString(), hf: Number(fmt(s.hf, 4)), price: s.price });
+  }
+  return hbar;
+}
+
+async function main() {
+  console.log(`WardFi agent ${agent.address} guarding vault ${deployments.contracts.vault}`);
+  console.log(`Model: ${MODEL} | HCS topic: ${TOPIC || "(none)"} | tick ${TICK_MS} ms`);
+  await notify(`✅ WardFi agent online — guarding vault ${deployments.contracts.vault.slice(0, 10)}…`);
+  for (;;) {
+    try {
+      const s = await readState(c, c.vault);
+      mem.priceHistory.push({ t: Date.now() / 1000, price: s.price });
+      mem.priceHistory = mem.priceHistory.slice(-200);
+      console.log(`[${new Date().toLocaleTimeString("fr-FR")}] ${s.priceMode} ETH $${s.price} | HF ${fmt(s.hf)} | budget ${s.budget.toFixed(2)} USDC`);
+      const hbar = await ops(s);
+      await handle(s);
+      persist(s, { agentHbar: hbar, lastHeartbeat: mem.lastHeartbeat });
+    } catch (e) {
+      console.log("tick error:", e.shortMessage || e.message);
+    }
+    await new Promise((r) => setTimeout(r, TICK_MS));
+  }
+}
+
+main();
