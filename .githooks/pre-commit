@@ -1,0 +1,34 @@
+#!/bin/sh
+# WardFi pre-commit: block commits that contain secrets.
+# Blocks: .env files, Anthropic keys, raw 32-byte hex private keys, DER-encoded Hedera keys.
+
+fail=0
+
+# 1. Never commit .env files (except .env.example)
+for f in $(git diff --cached --name-only --diff-filter=ACM); do
+  case "$f" in
+    .env.example) ;;
+    .env|.env.*|*/.env|*/.env.*)
+      echo "BLOCKED: $f is an env file (secrets)."; fail=1 ;;
+  esac
+done
+
+# 2. Scan added lines for key patterns
+added=$(git diff --cached -U0 --diff-filter=ACM -- . ':(exclude).githooks/*' | grep '^+' | grep -v '^+++')
+
+if echo "$added" | grep -Eq 'sk-ant-[A-Za-z0-9_-]{10,}'; then
+  echo "BLOCKED: Anthropic API key pattern (sk-ant-...) found."; fail=1
+fi
+if echo "$added" | grep -Eiq '(0x)?[0-9a-f]{64}' && \
+   echo "$added" | grep -Eiq '(private|priv|secret|key)[^\n]{0,40}(0x)?[0-9a-f]{64}'; then
+  echo "BLOCKED: looks like a raw 32-byte private key."; fail=1
+fi
+if echo "$added" | grep -Eiq '30(2e|30|74|77)0201[0-9a-f]{20,}|3030020100300706052b8104000a'; then
+  echo "BLOCKED: looks like a DER-encoded private key."; fail=1
+fi
+
+if [ $fail -ne 0 ]; then
+  echo "Commit aborted. Remove the secret, then commit again."
+  exit 1
+fi
+exit 0

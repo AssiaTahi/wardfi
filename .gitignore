@@ -1,0 +1,30 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+keys*.txt
+
+# Node / Hardhat
+node_modules/
+artifacts/
+cache/
+typechain-types/
+coverage/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Runtime
+logs/
+*.log
+state/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
