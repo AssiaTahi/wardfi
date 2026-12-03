@@ -21,3 +21,9 @@ if its key is stolen.
 
 - Uniswap v4 hook version of the rescue.
 - x402 pay-per-rescue.
+
+## License
+
+MIT — see [LICENSE](LICENSE). If third-party code with its own license
+(e.g. Uniswap V2, GPL-3.0) is added, it will live in its own folder with its
+original license file, and be listed here.
