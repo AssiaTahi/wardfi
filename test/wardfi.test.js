@@ -130,6 +130,34 @@ describe("WardFi", function () {
     });
   });
 
+  describe("stale agent view: the contract re-checks at execution", function () {
+    it("repay is refused if the price recovered since the agent read it", async function () {
+      const { vault, agent, setPrice } = await loadFixture(deploy);
+      await setPrice(2240); // agent reads HF 1.12 and decides to repay…
+      await setPrice(3000); // …but the price recovers before the tx lands (HF 1.5)
+      await expect(vault.connect(agent).rescueRepay(U(320))).to.be.revertedWith("already at target");
+      expect(await vault.budget()).to.equal(U(500));
+    });
+
+    it("repay amount is recomputed on-chain from the current oracle price", async function () {
+      const { vault, agent, setPrice } = await loadFixture(deploy);
+      await setPrice(2240); // agent computes the need at HF 1.12 (~320 USDC)…
+      await setPrice(2700); // …price partly recovers (HF 1.35): need is now ~57 USDC
+      const neededNow = await vault.repayNeededForTarget();
+      await vault.connect(agent).rescueRepay(U(320));
+      expect(await vault.budget()).to.equal(U(500) - neededNow);
+      expect(hf(await vault.healthFactor())).to.be.closeTo(1.4, 0.001);
+    });
+
+    it("deleverage is refused if the pool price is stale and too low vs the oracle", async function () {
+      const { vault, agent, oracle, pool, feeder, setPrice } = await loadFixture(deploy);
+      await setPrice(1900); // pool centred at $1900
+      await oracle.connect(feeder).setPrice(P(2030), 1); // oracle moves up, pool not re-synced (-6.4%)
+      // HF ~1.015 < 1.05: deleverage allowed, but the pool pays < oracle − 7% after fee+slippage
+      await expect(vault.connect(agent).rescueDeleverage(E(0.47))).to.be.revertedWith("slippage");
+    });
+  });
+
   describe("security: stolen agent key", function () {
     it("cannot withdraw budget, collateral, borrow, or change settings", async function () {
       const { vault, agent } = await loadFixture(deploy);
