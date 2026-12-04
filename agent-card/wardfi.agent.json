@@ -1,0 +1,28 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "WardFi Guardian",
+  "description": "AI liquidation guardian for DeFi lending positions on Hedera. Deterministic code computes and simulates rescue options (repay from a pre-approved budget, deleverage in a fixed pool, ask the owner, do nothing); Claude chooses one and explains why. It acts only through a Policy Vault that limits it on-chain: repay/deleverage for one position, no withdrawals, oracle-based minimum price, fixed pool. Every decision and heartbeat is logged to a Hedera Consensus Service topic.",
+  "image": "https://raw.githubusercontent.com/AssiaTahi/wardfi/main/agent-card/wardfi.png",
+  "services": [
+    {
+      "name": "web",
+      "endpoint": "https://github.com/AssiaTahi/wardfi"
+    },
+    {
+      "name": "HCS-audit-trail",
+      "endpoint": "hedera:testnet:0.0.11717279",
+      "version": "v1"
+    },
+    {
+      "name": "policy-vault",
+      "endpoint": "https://github.com/AssiaTahi/wardfi/blob/main/deployments/hedera.json",
+      "version": "v1"
+    }
+  ],
+  "x402Support": false,
+  "active": true,
+  "registrations": [],
+  "supportedTrust": [
+    "reputation"
+  ]
+}
