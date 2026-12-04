@@ -44,3 +44,6 @@ Main instructions given to the coding assistant, in order.
 11. **Dec 4, ~12:00** — "ERC-8004 level 1 (time box 2 h): register the agent in
     the official ERC-8004 Identity Registry on Hedera testnet with an agent card
     pointing to the HCS audit trail; stamp the identity on every HCS message."
+12. **Dec 4, ~12:20** — "Live 'stolen agent key' demo on Hedera: send each attack
+    on-chain so the refusal is visible on HashScan, then show the one allowed
+    action succeeding with the same key."

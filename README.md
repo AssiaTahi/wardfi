@@ -38,6 +38,10 @@ On-chain evidence:
 - Liquidator hits the unprotected twin, $33.02 and $16.51 penalties:
   [tx 1](https://hashscan.io/testnet/transaction/0x04b60b804c49f5d34fe97783f50091e59462ebedc84452c3bca9c37352533896),
   [tx 2](https://hashscan.io/testnet/transaction/0x31afa9942b78b8ec6992abbc6c71dfd4e405d33faefde1dc2aa7095a3bb23fa0)
+- **Stolen agent key, live on Hedera**: 7 attacks sent on-chain with the agent's key (withdraw
+  budget, withdraw collateral, borrow, replace agent, change settings, forced loss sale, callback
+  hijack) — **all refused by the Policy Vault** (`CONTRACT_REVERT_EXECUTED`), then the same key's
+  only allowed action, a rescue, succeeds: [docs/stolen-key-demo.md](docs/stolen-key-demo.md)
 - HCS audit trail (decisions + heartbeats, each stamped with the agent's ERC-8004 identity):
   [topic 0.0.11717279](https://hashscan.io/testnet/topic/0.0.11717279)
 - **ERC-8004 identity**: WardFi is **agent #244** in the official ERC-8004 Identity Registry on
@@ -154,6 +158,7 @@ node dashboard/server.js                           # http://localhost:8787
 node agent/liquidator.js
 node agent/index.js
 node agent/feeder.js crash                         # or: live (real ETH price)
+node scripts/stolen-key-demo.js                    # attacks with the agent key, all refused on-chain
 
 # replay with fresh positions
 npx hardhat run scripts/reset-demo.js --network hedera
