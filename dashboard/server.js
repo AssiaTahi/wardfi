@@ -77,6 +77,7 @@ async function state() {
       hcs: feed,
       lastHeartbeatTs: lastHeartbeat ? lastHeartbeat.ts : null,
       hbarUsd: hbar,
+      erc8004: dep.erc8004 || null,
     },
   };
   return cache.data;

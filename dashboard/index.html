@@ -81,6 +81,7 @@
     <div class="logo">Ward<span>Fi</span> 🛡️</div>
     <div class="tag">AI liquidation guardian · Hedera testnet</div>
     <div class="spacer"></div>
+    <a class="pill" id="erc" target="_blank" style="display:none"></a>
     <div class="pill" id="alive"><span class="dot"></span>last sign of life: —</div>
     <div class="pill">model <b id="model">—</b></div>
     <div class="pill">agent gas <b id="hbar">—</b></div>
@@ -219,6 +220,13 @@ function render(d) {
     repaid ? `budget used to repay debt: ${usd(repaid)} — not a loss, the debt went down by the same amount` : "",
   ].filter(Boolean).join("<br>");
   $("saved").textContent = usd(Math.max(0, penU - costP));
+
+  // ERC-8004 identity
+  if (d.erc8004) {
+    $("erc").style.display = "inline-block";
+    $("erc").innerHTML = `ERC-8004 agent <b>#${d.erc8004.agentId}</b>`;
+    $("erc").href = d.erc8004.agentURI;
+  }
 
   // heartbeat / liveness
   const last = Math.max(d.lastHeartbeatTs || 0, (d.agent && d.agent.updatedAt) || 0);

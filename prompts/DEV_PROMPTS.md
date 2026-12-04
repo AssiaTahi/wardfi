@@ -38,3 +38,9 @@ Main instructions given to the coding assistant, in order.
 9. **Dec 4, ~11:00** — "Write the README for the judges: proof links on
    HashScan, architecture, the decision process step by step, on-chain
    guardrails with the tests that prove them, how to run, honest limits."
+10. **Dec 4, ~11:45** — "Dashboard fixes from review: explain 'liquidated 2×',
+    red liveness after 60 s, budget-empty alert, target-miss reason, real
+    network fees."
+11. **Dec 4, ~12:00** — "ERC-8004 level 1 (time box 2 h): register the agent in
+    the official ERC-8004 Identity Registry on Hedera testnet with an agent card
+    pointing to the HCS audit trail; stamp the identity on every HCS message."

@@ -14,6 +14,8 @@ const COOLDOWN_S = Number(process.env.AGENT_COOLDOWN_S || 60);
 const ASK_WAIT_S = Number(process.env.AGENT_ASK_WAIT_S || 600);
 const HEARTBEAT_S = 60;
 const TOPIC = process.env.HCS_TOPIC_ID || deployments.hcsTopicId;
+// ERC-8004 identity of this agent (scripts/register-erc8004.js), stamped on every HCS message
+const AGENT_ID = deployments.erc8004 ? `eip155:296:${deployments.erc8004.identityRegistry}#${deployments.erc8004.agentId}` : undefined;
 const STATE_FILE = path.join(ROOT, "state", "agent.json");
 
 const agent = wallet("AGENT_PRIVATE_KEY");
@@ -107,7 +109,7 @@ async function handle(s) {
     if (Math.abs(s.hf - (mem.lastQuietHf || 0)) >= 0.02) {
       mem.lastQuietHf = s.hf;
       console.log(`   only option: ${opts[0].option_id} (no budget, sale not allowed above HF ${T.EMERGENCY})`);
-      await hcs.log(TOPIC, { type: "decision", t: new Date().toISOString(), hf: Number(fmt(s.hf, 4)), price: s.price, choice: opts[0].option_id, by: "rule", reason: "only allowed option" });
+      await hcs.log(TOPIC, { type: "decision", agent: AGENT_ID, t: new Date().toISOString(), hf: Number(fmt(s.hf, 4)), price: s.price, choice: opts[0].option_id, by: "rule", reason: "only allowed option" });
     }
     return;
   }
@@ -162,7 +164,7 @@ async function handle(s) {
     console.log("❌ action failed:", record.error);
   }
 
-  record.hcsSeq = await hcs.log(TOPIC, { type: "decision", ...record });
+  record.hcsSeq = await hcs.log(TOPIC, { type: "decision", agent: AGENT_ID, ...record });
   mem.decisions.push(record);
 }
 
@@ -180,7 +182,7 @@ async function ops(s) {
   }
   if (now - mem.lastHeartbeat >= HEARTBEAT_S) {
     mem.lastHeartbeat = now;
-    await hcs.log(TOPIC, { type: "heartbeat", t: new Date().toISOString(), hf: Number(fmt(s.hf, 4)), price: s.price });
+    await hcs.log(TOPIC, { type: "heartbeat", agent: AGENT_ID, t: new Date().toISOString(), hf: Number(fmt(s.hf, 4)), price: s.price });
   }
   return hbar;
 }
@@ -188,6 +190,7 @@ async function ops(s) {
 async function main() {
   console.log(`WardFi agent ${agent.address} guarding vault ${deployments.contracts.vault}`);
   console.log(`Model: ${MODEL} | HCS topic: ${TOPIC || "(none)"} | tick ${TICK_MS} ms`);
+  if (AGENT_ID) console.log(`ERC-8004 identity: ${AGENT_ID}`);
   await notify(`✅ WardFi agent online — guarding vault ${deployments.contracts.vault.slice(0, 10)}…`);
   for (;;) {
     try {

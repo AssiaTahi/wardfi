@@ -14,8 +14,8 @@
     "oracle": "0xC9A85B52306D222769afC3a7a3a836C24b9C05f4",
     "lend": "0xE750b2B5CBDbfad3515c9E42E0E6BAdb95699f7c",
     "pool": "0xb46f744aB88FEfB06Ce101760a14f7Fb0Ba634a9",
-    "vault": "0x3ff19F0E34555f12a315856768D3F00bc21C43F0",
-    "unprotectedVault": "0x1aD38737c4e8106Be61846742EbE7d657C2d99cD"
+    "vault": "0x44293CC6Dcd2484c7B62eB63A8213b954bBd2d88",
+    "unprotectedVault": "0x9C21Df05306388bdb091BECa4986646120C2Ea69"
   },
   "hcsTopicId": "0.0.11717279",
   "previousDeployments": [
@@ -50,7 +50,18 @@
     {
       "vault": "0x89F6a7dD358e9d0cD307B026CEEE01aCd7cA0a1d",
       "unprotectedVault": "0x5503E9dFf60668c1084634202781e77337174504"
+    },
+    {
+      "vault": "0x3ff19F0E34555f12a315856768D3F00bc21C43F0",
+      "unprotectedVault": "0x1aD38737c4e8106Be61846742EbE7d657C2d99cD"
     }
   ],
-  "resetAt": "2026-12-04T09:29:37.253Z"
+  "resetAt": "2026-12-04T10:36:59.716Z",
+  "erc8004": {
+    "identityRegistry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+    "agentId": 244,
+    "agentURI": "https://raw.githubusercontent.com/AssiaTahi/wardfi/main/agent-card/wardfi.agent.json",
+    "registerTx": "0xa4977906e4af9f62849c97c8f3052d7b1341d6b17908eb2b68baf2bef2b7bd88",
+    "owner": "0x205f9189DF4A8Aa8e679609b4b8f7fC325aB313E"
+  }
 }

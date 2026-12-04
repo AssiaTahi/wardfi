@@ -20,11 +20,27 @@ async function createTopic(memo) {
   return rc.topicId.toString();
 }
 
+// Keep a message within one 1024-byte HCS chunk without breaking the JSON:
+// compact the options first, then shorten the model's reason.
+function fit(payload) {
+  const LIMIT = 1024;
+  let p = { ...payload };
+  let s = JSON.stringify(p);
+  if (Buffer.byteLength(s) <= LIMIT) return s;
+  if (Array.isArray(p.options)) p.options = p.options.map((o) => `${o.id}:${o.hf_after}`);
+  s = JSON.stringify(p);
+  while (Buffer.byteLength(s) > LIMIT && p.reason && p.reason.length > 20) {
+    p.reason = p.reason.slice(0, Math.floor(p.reason.length * 0.8)) + "…";
+    s = JSON.stringify(p);
+  }
+  return s;
+}
+
 async function log(topicId, payload) {
   const c = getClient();
   if (!c || !topicId) return null;
   try {
-    const msg = JSON.stringify(payload).slice(0, 1024); // one HCS chunk
+    const msg = fit(payload); // one HCS chunk, always valid JSON
     const tx = await new TopicMessageSubmitTransaction().setTopicId(topicId).setMessage(msg).execute(c);
     const rc = await tx.getReceipt(c);
     return rc.topicSequenceNumber ? Number(rc.topicSequenceNumber) : null;

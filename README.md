@@ -38,8 +38,12 @@ On-chain evidence:
 - Liquidator hits the unprotected twin, $33.02 and $16.51 penalties:
   [tx 1](https://hashscan.io/testnet/transaction/0x04b60b804c49f5d34fe97783f50091e59462ebedc84452c3bca9c37352533896),
   [tx 2](https://hashscan.io/testnet/transaction/0x31afa9942b78b8ec6992abbc6c71dfd4e405d33faefde1dc2aa7095a3bb23fa0)
-- HCS audit trail (decisions + heartbeats):
+- HCS audit trail (decisions + heartbeats, each stamped with the agent's ERC-8004 identity):
   [topic 0.0.11717279](https://hashscan.io/testnet/topic/0.0.11717279)
+- **ERC-8004 identity**: WardFi is **agent #244** in the official ERC-8004 Identity Registry on
+  Hedera testnet (`0x8004A818BFB912233c491871b3d84c89A494BD9e`), owned by the position owner:
+  [registration tx](https://hashscan.io/testnet/transaction/0xa4977906e4af9f62849c97c8f3052d7b1341d6b17908eb2b68baf2bef2b7bd88) ·
+  [agent card](agent-card/wardfi.agent.json)
 
 Contract addresses: [deployments/hedera.json](deployments/hedera.json).
 
@@ -74,6 +78,7 @@ flowchart LR
 | HCS audit trail | [agent/hcs.js](agent/hcs.js) |
 | Liquidator bot / oracle feeder | [agent/liquidator.js](agent/liquidator.js), [agent/feeder.js](agent/feeder.js) |
 | Dashboard | [dashboard/](dashboard/) |
+| ERC-8004 agent card and registration | [agent-card/](agent-card/), [scripts/register-erc8004.js](scripts/register-erc8004.js) |
 
 ### Decision process
 
@@ -121,6 +126,8 @@ Tested in [test/wardfi.test.js](test/wardfi.test.js) (18 tests), including:
 ### Why Hedera
 
 - **HCS** gives a cheap, ordered, public audit trail of every agent decision and heartbeat.
+- **ERC-8004 on Hedera**: the agent has a portable on-chain identity (agent #244) whose card
+  points to its audit trail and its Policy Vault, so anyone can check who acted and under which rules.
 - **Fixed, low fees**: a guardian that may need to act during a crash has predictable costs.
 - Transactions are ordered by consensus, with no gas-price priority auction: a liquidator cannot
   outbid the guardian to get in front of it.
@@ -140,6 +147,7 @@ npx hardhat test            # 18 tests
 node scripts/gen-keys.js                           # separate keys for agent / liquidator / feeder
 npx hardhat run scripts/deploy.js --network hedera # funds the role accounts with HBAR, deploys all
 node scripts/create-topic.js                       # HCS audit topic
+node scripts/register-erc8004.js                   # ERC-8004 identity (official registry on Hedera testnet)
 
 # demo — four terminals
 node dashboard/server.js                           # http://localhost:8787
@@ -169,7 +177,7 @@ Useful env: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`; the demo uses `claude
 
 - External watchdog (Cloudflare Worker + KV) alerting when heartbeats stop.
 - Uniswap v4 hook version of the rescue.
-- x402 pay-per-rescue; agent identity (ERC-8004 / HCS-14).
+- x402 pay-per-rescue; ERC-8004 reputation feedback after each rescue; HCS-14 identity.
 - **WardFi Policy Vault** as a general pattern: AI agents acting on-chain, only within limits
   the owner set and the contract enforces.
 
