@@ -1,26 +1,181 @@
 # WardFi 🛡️
 
-**An AI guardian that keeps your DeFi loan from being liquidated — on Hedera.**
+**An AI guardian that keeps a DeFi loan from being liquidated — on Hedera.**
 
 > $6.64M of liquidation penalties were paid on Base in 30 days.
 > I built the bot that liquidates. Then I built the agent that protects.
 
-WardFi watches a lending position's health factor, computes the possible
-rescue actions, lets an AI choose and explain one, and executes it on-chain
-through a **Policy Vault** that strictly limits what the agent can do — even
-if its key is stolen.
+WardFi watches a lending position's health factor (HF). When it gets risky, deterministic code
+computes and simulates every rescue option, **Claude chooses one and explains why**, and the
+action is executed on Hedera through a **Policy Vault** — a contract that strictly limits what the
+agent can do, **even if its key is stolen**. Every decision is written to a **Hedera Consensus
+Service (HCS)** audit trail.
 
-🚧 Work in progress — ETHGlobal Agentic Markets hackathon (Dec 3–6, 2026).
+Built for ETHGlobal **Agentic Markets** (Dec 2026) — Hedera *Smartest DeFi Agent* track.
 
-## Docs
+---
 
-- Specification: [docs/SPEC.md](docs/SPEC.md)
-- AI usage: [AI_USAGE.md](AI_USAGE.md)
+## Proof it works (Hedera testnet)
+
+The demo runs a **duel**: two identical positions (1 WETH collateral, HF 1.5), the same price
+crash, the same liquidator bot. One is guarded by WardFi, the other is not.
+
+| | Without WardFi | With WardFi |
+|---|---|---|
+| Liquidations | 2 | **0** |
+| Liquidation penalties | **$49.53** | **$0** |
+| Rescue cost (fees + slippage) | — | $0 (repaid from budget) / $6.44 (collateral sale, no-budget run) |
+
+On-chain evidence:
+
+- Agent repays from its rescue budget, HF 1.14 → 1.40:
+  [tx](https://hashscan.io/testnet/transaction/0xa8c66a61018b083337b220cb37750b47dbcc7d12dcbc08c6d6ae00f7abe14542)
+- Emergency repay at HF 1.04 → 1.21:
+  [tx](https://hashscan.io/testnet/transaction/0x6bb2124f76a4973a7d550a4fee2f020d71a600a8f5041292f3f4523ce6b53d11)
+- Budget exhausted: agent **asks the owner** at HF 1.04, then HF < 1.02 overrides the wait and it
+  **sells collateral** 1.01 → 1.40 for $6.44:
+  [tx](https://hashscan.io/testnet/transaction/0xff0a2d4366c39e4d7b018cd4f269cabec7215fed4d249a607af2cc05e065ebf9)
+- Liquidator hits the unprotected twin, $33.02 and $16.51 penalties:
+  [tx 1](https://hashscan.io/testnet/transaction/0x04b60b804c49f5d34fe97783f50091e59462ebedc84452c3bca9c37352533896),
+  [tx 2](https://hashscan.io/testnet/transaction/0x31afa9942b78b8ec6992abbc6c71dfd4e405d33faefde1dc2aa7095a3bb23fa0)
+- HCS audit trail (decisions + heartbeats):
+  [topic 0.0.11717279](https://hashscan.io/testnet/topic/0.0.11717279)
+
+Contract addresses: [deployments/hedera.json](deployments/hedera.json).
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+  O[DemoOracle<br/>live price / scripted crash] --> L[MiniLend]
+  O --> P[DemoPool x·y=k]
+  A[WardFi agent] -- reads HF, budget, pool --> L
+  A -- options + state --> C[Claude<br/>JSON schema]
+  C -- option_id + reason --> A
+  A -- rescueRepay / rescueDeleverage --> V[Policy Vault]
+  V -- repay / sell in fixed pool --> L
+  V --> P
+  A -- every decision + heartbeat --> H[HCS topic]
+  A -- alerts --> D[Discord]
+  X[Liquidator bot] -- liquidate HF < 1 --> L
+```
+
+| Component | File |
+|---|---|
+| Policy Vault — holds the position and the rescue budget, enforces the agent's limits | [contracts/PolicyVault.sol](contracts/PolicyVault.sol) |
+| Minimal lending market (80% liquidation threshold, 8% penalty, 50% close factor) | [contracts/MiniLend.sol](contracts/MiniLend.sol) |
+| Constant-product pool (0.3% fee) | [contracts/DemoPool.sol](contracts/DemoPool.sol) |
+| Demo oracle, one source for protocol, guardian and liquidator | [contracts/DemoOracle.sol](contracts/DemoOracle.sol) |
+| Agent loop: monitor → options → decide → simulate → act → notify → log | [agent/index.js](agent/index.js) |
+| Option computation and simulation (deterministic) | [agent/options.js](agent/options.js) |
+| Claude decision with structured output and fallback | [agent/brain.js](agent/brain.js), prompt [prompts/agent_system.md](prompts/agent_system.md) |
+| HCS audit trail | [agent/hcs.js](agent/hcs.js) |
+| Liquidator bot / oracle feeder | [agent/liquidator.js](agent/liquidator.js), [agent/feeder.js](agent/feeder.js) |
+| Dashboard | [dashboard/](dashboard/) |
+
+### Decision process
+
+1. **Thresholds.** Alert below HF 1.30 (no repeat until HF > 1.35). Act below **1.15**, target **1.40**.
+   Emergency below **1.05**. Deleverage immediately below **1.02**.
+2. **Code computes the options**, each simulated with the same formulas as the contracts:
+   - `do_nothing` — expected penalty = estimated liquidation risk × penalty. The risk compares the
+     price drop needed to reach HF 1.0 with the largest drop of the last 10 minutes.
+   - `repay` — from the owner's pre-approved rescue budget, up to what reaches the target.
+     Repaying is **not a loss**: it only ties up capital set aside for this.
+   - `deleverage_XXX` — sell collateral in the pool to reach target XXX. Cost = fee + slippage
+     vs the oracle. If the pool is too shallow, a lower target (1.30, 1.20, 1.10) is proposed.
+   - `ask_owner` — budget exhausted, 1.02 ≤ HF < 1.05: ask for a top-up and wait (monitoring
+     continues; HF < 1.02 overrides the wait).
+3. **Code decides which options are allowed** (policy), e.g. no sale above HF 1.05, and no sale
+   in the 1.02–1.05 band before the owner was asked.
+4. **Claude picks one option** by id and explains the trade-off in plain words
+   (`messages.parse` with a JSON schema). It never invents amounts.
+   If only one option is allowed, the model is not called.
+5. **Deterministic fallback** if the model times out, errors or returns an unknown id.
+6. **Simulate** the transaction (`staticCall`) — then send it. If the vault refuses a sale, retry
+   with a smaller amount / lower target.
+7. **Notify** (Discord) and **log** the full decision (inputs, options, choice, reason, tx) to HCS.
+
+### Guardrails enforced on-chain by the Policy Vault
+
+The contract re-checks everything at execution time, so a stale or wrong view from the agent
+cannot hurt the owner:
+
+- The agent can only call `rescueRepay` and `rescueDeleverage`, for this position only.
+- **No withdrawal to any address.** Only the owner withdraws, borrows, changes the agent, pauses.
+- Repay is trimmed on-chain to what reaches HF 1.40, to the budget, and to **20% of the debt per day**
+  unless HF < 1.05.
+- Deleverage only below HF 1.05, must not overshoot the target, sells only in the **pool fixed at
+  deployment**, and the **minimum price is computed by the contract from the oracle**:
+  max slippage = liquidation penalty − 1% (7%), pool fee included.
+- Owner pause stops the agent.
+
+Tested in [test/wardfi.test.js](test/wardfi.test.js) (18 tests), including:
+*"stolen agent key cannot withdraw budget, collateral, borrow, or change settings"*,
+*"cannot force a loss-making sale while the position is safe"*,
+*"repay is refused if the price recovered since the agent read it"*,
+*"deleverage is refused if the pool price is stale and too low vs the oracle"*, and the duel.
+
+### Why Hedera
+
+- **HCS** gives a cheap, ordered, public audit trail of every agent decision and heartbeat.
+- **Fixed, low fees**: a guardian that may need to act during a crash has predictable costs.
+- Transactions are ordered by consensus, with no gas-price priority auction: a liquidator cannot
+  outbid the guardian to get in front of it.
+
+---
+
+## Run it
+
+Requirements: Node 20+, a Hedera testnet account (ECDSA) with test HBAR, an Anthropic API key.
+
+```bash
+npm install
+cp .env.example .env        # fill OWNER_PRIVATE_KEY, HEDERA_ACCOUNT_ID, ANTHROPIC_API_KEY
+npx hardhat compile
+npx hardhat test            # 18 tests
+
+node scripts/gen-keys.js                           # separate keys for agent / liquidator / feeder
+npx hardhat run scripts/deploy.js --network hedera # funds the role accounts with HBAR, deploys all
+node scripts/create-topic.js                       # HCS audit topic
+
+# demo — four terminals
+node dashboard/server.js                           # http://localhost:8787
+node agent/liquidator.js
+node agent/index.js
+node agent/feeder.js crash                         # or: live (real ETH price)
+
+# replay with fresh positions
+npx hardhat run scripts/reset-demo.js --network hedera
+BUDGET_PCT=0 npx hardhat run scripts/reset-demo.js --network hedera   # no budget → ask owner, then sell
+POOL_DEPTH=3 npx hardhat run scripts/reset-demo.js --network hedera   # shallow pool → lower target
+```
+
+Useful env: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`; the demo uses `claude-opus-5-5`),
+`DISCORD_WEBHOOK_URL`, `AGENT_ASK_WAIT_S` (default 600).
+
+## Limits (honest)
+
+- **Demo oracle and demo market.** In production WardFi would read the lending protocol's own
+  oracle and act on a real market. The demo pool is re-centred on the oracle at each price update
+  (standing in for arbitrageurs, which a testnet does not have).
+- **If the agent is down, the position is not protected.** The dashboard shows the "last sign of
+  life" (HCS heartbeat); an external watchdog is listed below.
+- The liquidation-risk estimate for "do nothing" is a simple heuristic, not a price model.
 
 ## Later (ideas not in scope for the hackathon)
 
+- External watchdog (Cloudflare Worker + KV) alerting when heartbeats stop.
 - Uniswap v4 hook version of the rescue.
-- x402 pay-per-rescue.
+- x402 pay-per-rescue; agent identity (ERC-8004 / HCS-14).
+- **WardFi Policy Vault** as a general pattern: AI agents acting on-chain, only within limits
+  the owner set and the contract enforces.
+
+## AI usage
+
+See [AI_USAGE.md](AI_USAGE.md) and [prompts/](prompts/).
 
 ## License
 

@@ -35,3 +35,6 @@ Main instructions given to the coding assistant, in order.
    SIMULÉ), penalties vs rescue cost, the agent's latest decision with all
    options and the chosen one, an activity feed, the HCS audit trail and a
    'last sign of life' indicator."
+9. **Dec 4, ~11:00** — "Write the README for the judges: proof links on
+   HashScan, architecture, the decision process step by step, on-chain
+   guardrails with the tests that prove them, how to run, honest limits."
