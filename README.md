@@ -13,6 +13,9 @@ action is executed on Hedera through a **Policy Vault** — a contract that stri
 agent can do, **even if its key is stolen**. Every decision is written to a **Hedera Consensus
 Service (HCS)** audit trail.
 
+![WardFi duel on Hedera testnet: the unprotected loan paid $33.04 in liquidation penalties, the WardFi loan paid $0](docs/img/duel-result.png)
+*Live duel on Hedera testnet (Dec 4): same loan, same crash, same liquidator. Claude Opus chose to repay from the owner's rescue budget (HF 1.14 → 1.40); the unprotected twin was liquidated.*
+
 Built for ETHGlobal **Agentic Markets** (Dec 2026) — Hedera *Smartest DeFi Agent* track.
 
 ---
