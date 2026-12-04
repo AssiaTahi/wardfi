@@ -172,7 +172,7 @@ async function handle(s) {
     console.log("❌ action failed:", record.error);
   }
 
-  record.hcsSeq = await hcs.log(TOPIC, { type: "decision", agent: AGENT_ID, ...record });
+  record.hcsSeq = await hcs.log(TOPIC, { type: "decision", agent: AGENT_ID, vault: deployments.contracts.vault, ...record });
   mem.decisions.push(record);
 }
 
@@ -190,7 +190,8 @@ async function ops(s) {
   }
   if (now - mem.lastHeartbeat >= HEARTBEAT_S) {
     mem.lastHeartbeat = now;
-    await hcs.log(TOPIC, { type: "heartbeat", agent: AGENT_ID, t: new Date().toISOString(), hf: Number(fmt(s.hf, 4)), price: s.price });
+    // vault + model let the public dashboard (reading HCS only) show the right run and model
+    await hcs.log(TOPIC, { type: "heartbeat", agent: AGENT_ID, vault: deployments.contracts.vault, model: MODEL, t: new Date().toISOString(), hf: Number(fmt(s.hf, 4)), price: s.price });
   }
   return hbar;
 }

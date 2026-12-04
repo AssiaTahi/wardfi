@@ -1,5 +1,5 @@
 // WardFi dashboard: http://localhost:8787
-// Serves dashboard/index.html and /api/state (chain state + agent/liquidator logs + HCS feed).
+// Serves docs/index.html (the same page GitHub Pages publishes) and /api/state (chain state + agent/liquidator logs + HCS feed).
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -92,7 +92,7 @@ http
         return res.end(JSON.stringify(data));
       }
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      res.end(fs.readFileSync(path.join(__dirname, "index.html")));
+      res.end(fs.readFileSync(path.join(ROOT, "docs", "index.html")));
     } catch (e) {
       res.writeHead(500, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: e.shortMessage || e.message }));

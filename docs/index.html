@@ -87,6 +87,13 @@
     <div class="pill">agent gas <b id="hbar">—</b></div>
   </header>
 
+  <div id="publicnote" class="muted" style="display:none;margin-top:10px;font-size:13px">
+    Public read-only view, rebuilt in your browser from Hedera testnet only (JSON-RPC relay + mirror node): positions, liquidations and
+    the agent's HCS decision log. No backend, no keys. It shows the latest demo run; the agent runs on the builder's machine during demos.
+    <a href="https://github.com/AssiaTahi/wardfi" target="_blank">Source &amp; proof links ↗</a>
+    <span id="srcnote" class="warn"></span>
+  </div>
+
   <div class="price">
     <div class="muted">ETH / USD oracle</div>
     <div class="v" id="price">—</div>
@@ -153,6 +160,8 @@ const $ = (id) => {
     },
   });
 };
+// HCS messages are public data: always escape them before inserting into the page
+const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const usd = (x) => "$" + Number(x || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const scan = (kind, id) => `https://hashscan.io/testnet/${kind}/${id}`;
 const tm = (t) => new Date(t).toLocaleTimeString("fr-FR");
@@ -236,6 +245,10 @@ function render(d) {
   const col = age == null ? "var(--red)" : age < 30 ? "var(--green)" : age < 60 ? "var(--amber)" : "var(--red)";
   const ageTxt = age == null ? "never" : age < 60 ? age + " s ago" : `${age} s ago — agent stopped?`;
   $("alive").innerHTML = `<span class="dot" style="background:${col}"></span>last sign of life: <b style="color:${age != null && age >= 60 ? "var(--red)" : "inherit"}">${ageTxt}</b>`;
+  if (PUBLIC && age != null && age >= 600) {
+    // public page viewed between demos: the agent runs on demand, say so instead of an alarm
+    $("alive").innerHTML = `<span class="dot" style="background:var(--amber)"></span>agent offline · last sign of life <b>${new Date(last).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</b>`;
+  }
   $("model").textContent = (d.agent && d.agent.model) || "offline";
   $("hbar").textContent = d.agent && d.agent.hbar != null ? d.agent.hbar.toFixed(1) + " HBAR" : "—";
 
@@ -245,12 +258,14 @@ function render(d) {
     $("who").textContent = last1.by === "fallback" ? "deterministic fallback" : last1.by;
     $("dtime").textContent = tm(last1.t) + ` · HF ${last1.hf} · ${usd(last1.price)}`;
     $("reason").textContent = last1.reason;
+    // options may be compacted to "id:hf" strings when the HCS message hit the 1024-byte limit
+    const opts = (last1.options || []).map((o) => typeof o === "string" ? { id: o.split(":")[0], hf_after: o.split(":")[1] } : o);
     $("opts").innerHTML = `<tr><th>Option</th><th>HF after</th><th>Cost</th><th title="penalty if liquidated × risk score (a heuristic, not a probability)">Risk-weighted penalty</th></tr>` +
-      (last1.options || []).map((o) => `<tr class="${o.id === last1.choice ? "chosen" : ""}"><td>${o.id}</td><td>${o.hf_after}</td><td>${usd(o.cost)}</td><td>${o.exp_penalty != null ? usd(o.exp_penalty) + (o.risk_score != null ? ` <span class="muted">(risk score ${o.risk_score}/100)</span>` : "") : "—"}</td></tr>`).join("");
-    $("dlinks").innerHTML = [last1.tx && `<a target="_blank" href="${scan("transaction", last1.tx)}">transaction ↗</a>`,
-      last1.hfAfter != null && `HF after: <b>${last1.hfAfter}</b>`,
-      last1.targetMissed && `<span class="warn">target 1.40 not reached: ${last1.targetMissed}</span>`,
-      last1.hcsSeq && `HCS #${last1.hcsSeq}`, last1.error && `<span class="bad">${last1.error}</span>`].filter(Boolean).join(" · ");
+      opts.map((o) => `<tr class="${o.id === last1.choice ? "chosen" : ""}"><td>${esc(o.id)}</td><td>${esc(o.hf_after)}</td><td>${o.cost != null ? usd(o.cost) : "—"}</td><td>${o.exp_penalty != null ? usd(o.exp_penalty) + (o.risk_score != null ? ` <span class="muted">(risk score ${esc(o.risk_score)}/100)</span>` : "") : "—"}</td></tr>`).join("");
+    $("dlinks").innerHTML = [last1.tx && `<a target="_blank" href="${scan("transaction", esc(last1.tx))}">transaction ↗</a>`,
+      last1.hfAfter != null && `HF after: <b>${esc(last1.hfAfter)}</b>`,
+      last1.targetMissed && `<span class="warn">target 1.40 not reached: ${esc(last1.targetMissed)}</span>`,
+      last1.hcsSeq && `HCS #${esc(last1.hcsSeq)}`, last1.error && `<span class="bad">${esc(last1.error)}</span>`].filter(Boolean).join(" · ");
   } else {
     // new demo run: clear the previous run's decision instead of leaving it on screen
     $("who").textContent = "—"; $("dtime").textContent = "";
@@ -267,8 +282,8 @@ function render(d) {
 
   // activity feed
   const items = [
-    ...decisions.map((x) => ({ t: x.t, html: `🧠 <b>${x.choice}</b> at HF ${x.hf}${x.hfAfter != null ? ` → <b class="good">${x.hfAfter}</b>` : ""}${x.targetMissed ? ` <span class="warn">(target not reached: ${x.targetMissed})</span>` : ""} ${x.tx ? `<a target="_blank" href="${scan("transaction", x.tx)}">↗</a>` : ""}<br><span class="muted">${x.reason}</span>` })),
-    ...d.liquidations.map((e) => ({ t: e.t, html: `💀 Liquidator hit the <b>${e.target}</b> position — penalty <b class="bad">${usd(e.penaltyUsd)}</b> <a target="_blank" href="${scan("transaction", e.tx)}">↗</a>` })),
+    ...decisions.map((x) => ({ t: x.t, html: `🧠 <b>${esc(x.choice)}</b> at HF ${esc(x.hf)}${x.hfAfter != null ? ` → <b class="good">${esc(x.hfAfter)}</b>` : ""}${x.targetMissed ? ` <span class="warn">(target not reached: ${esc(x.targetMissed)})</span>` : ""} ${x.tx ? `<a target="_blank" href="${scan("transaction", esc(x.tx))}">↗</a>` : ""}<br><span class="muted">${esc(x.reason)}</span>` })),
+    ...d.liquidations.map((e) => ({ t: e.t, html: `💀 Liquidator hit the <b>${esc(e.target)}</b> position — penalty <b class="bad">${usd(e.penaltyUsd)}</b> <a target="_blank" href="${scan("transaction", esc(e.tx))}">↗</a>` })),
   ].sort((a, b) => (a.t < b.t ? 1 : -1));
   $("activity").innerHTML = items.length ? items.map((i) => `<div class="ev"><div class="t">${tm(i.t)}</div><div>${i.html}</div></div>`).join("") : `<div class="muted">No activity yet.</div>`;
 
@@ -277,22 +292,129 @@ function render(d) {
   $("topicLink").href = d.topic ? scan("topic", d.topic) : "#";
   $("hcs").innerHTML = d.hcs.map((m) => {
     const b = m.body || {};
-    const what = b.type === "heartbeat" ? `<span class="muted">♥ heartbeat · HF ${b.hf}</span>` : `<b>${b.choice || b.type || "?"}</b> · HF ${b.hf}${b.by ? ` · ${b.by}` : ""}`;
-    return `<div class="ev"><div class="t">#${m.seq}</div><div>${what} <span class="muted">· ${tm(m.ts)}</span></div></div>`;
+    const what = b.type === "heartbeat" ? `<span class="muted">♥ heartbeat · HF ${esc(b.hf)}</span>` : `<b>${esc(b.choice || b.type || "?")}</b> · HF ${esc(b.hf)}${b.by ? ` · ${esc(b.by)}` : ""}`;
+    return `<div class="ev"><div class="t">#${esc(m.seq)}</div><div>${what} <span class="muted">· ${tm(m.ts)}</span></div></div>`;
   }).join("") || `<div class="muted">No messages yet.</div>`;
 
   $("addrs").innerHTML = `Contracts: vault <a target="_blank" href="${scan("contract", d.contracts.vault)}">${d.contracts.vault.slice(0, 10)}…</a> · unprotected <a target="_blank" href="${scan("contract", d.contracts.unprotectedVault)}">${d.contracts.unprotectedVault.slice(0, 10)}…</a> · lend <a target="_blank" href="${scan("contract", d.contracts.lend)}">${d.contracts.lend.slice(0, 10)}…</a> · pool <a target="_blank" href="${scan("contract", d.contracts.pool)}">${d.contracts.pool.slice(0, 10)}…</a> · oracle <a target="_blank" href="${scan("contract", d.contracts.oracle)}">${d.contracts.oracle.slice(0, 10)}…</a>`;
 }
 function s0(x) { return x || 0; }
 
+// ── Data source ───────────────────────────────────────────────────────────────
+// On localhost the page asks dashboard/server.js (/api/state). Anywhere else (GitHub Pages)
+// it is a public, read-only view built in the browser from public Hedera data only:
+// JSON-RPC relay (positions), mirror node (HCS log, liquidation events, agent balance).
+// No key, no backend: what you see is what is on-chain.
+const PUBLIC = !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || new URLSearchParams(location.search).has("public");
+const RPC = "https://testnet.hashio.io/api";
+const MIRROR = "https://testnet.mirrornode.hedera.com/api/v1";
+const DEPLOYMENTS = "https://raw.githubusercontent.com/AssiaTahi/wardfi/main/deployments/hedera.json";
+// The HCS topic has no submit key, so anyone can post to it: trust only messages paid by
+// the WardFi operator account, which is the only one the agent uses to write its log.
+const HCS_WRITER = "0.0.11666602";
+const LIQUIDATED = "0xfcbc974bf3a532baf2bb229db3c37fd58299b62d2d1db6a855dac5b693bb6ff3"; // Liquidated(address,address,uint256,uint256,uint256)
+const SEL = { healthFactor: "0x22841f01", debt: "0x0dca59c1", collateral: "0xd8dfeb45", budget: "0xed01bf29", price: "0xa035b1fe", mode: "0x295a5212" };
+const MAX_UINT = (1n << 256n) - 1n;
+
+const cacheP = { dep: { at: 0, v: null }, hbarUsd: { at: 0, v: null } };
+const getJson = async (url, opts) => { const r = await fetch(url, opts); if (!r.ok) throw new Error(url + " " + r.status); return r.json(); };
+
+async function deployments() {
+  if (Date.now() - cacheP.dep.at > 60000 || !cacheP.dep.v) {
+    cacheP.dep = { at: Date.now(), v: await getJson(DEPLOYMENTS + "?t=" + Math.floor(Date.now() / 60000)) };
+  }
+  return cacheP.dep.v;
+}
+
+// one batched JSON-RPC request for every view call of this refresh
+async function readChain(c) {
+  const calls = [
+    [c.oracle, SEL.price], [c.oracle, SEL.mode],
+    [c.vault, SEL.healthFactor], [c.vault, SEL.debt], [c.vault, SEL.collateral], [c.vault, SEL.budget],
+    [c.unprotectedVault, SEL.healthFactor], [c.unprotectedVault, SEL.debt], [c.unprotectedVault, SEL.collateral],
+  ];
+  const res = await getJson(RPC, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify(calls.map(([to, data], i) => ({ jsonrpc: "2.0", id: i, method: "eth_call", params: [{ to, data }, "latest"] }))),
+  });
+  const v = []; for (const r of res) { if (r.error) throw new Error(r.error.message); v[r.id] = BigInt(r.result); }
+  const hf = (x) => (x === MAX_UINT ? null : Number(x) / 1e18);
+  const price = Number(v[0]) / 1e8, priceMode = Number(v[1]) === 0 ? "PRIX RÉEL" : "SCÉNARIO SIMULÉ";
+  return {
+    p: { hf: hf(v[2]), debt: Number(v[3]) / 1e6, collateral: Number(v[4]) / 1e18, budget: Number(v[5]) / 1e6, price, priceMode },
+    u: { hf: hf(v[6]), debt: Number(v[7]) / 1e6, collateral: Number(v[8]) / 1e18, price, priceMode },
+  };
+}
+
+const decodeB64 = (s) => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0)))); } catch { return null; } };
+
+// HCS log since the current demo run started (newest first, a few pages at most)
+async function readHcs(topic, sinceMs) {
+  const msgs = [];
+  let url = `${MIRROR}/topics/${topic}/messages?order=desc&limit=100`;
+  for (let page = 0; url && page < 4; page++) {
+    const j = await getJson(url);
+    for (const m of j.messages || []) {
+      const ts = Number(m.consensus_timestamp) * 1000;
+      if (m.payer_account_id !== HCS_WRITER) continue;
+      msgs.push({ seq: m.sequence_number, ts, body: decodeB64(m.message) });
+    }
+    const oldest = j.messages && j.messages.length ? Number(j.messages[j.messages.length - 1].consensus_timestamp) * 1000 : 0;
+    url = j.links && j.links.next && oldest > sinceMs ? "https://testnet.mirrornode.hedera.com" + j.links.next : null;
+  }
+  return msgs;
+}
+
+async function readLiquidations(c, sinceMs) {
+  const from = Math.floor(sinceMs / 1000), to = Math.floor(Date.now() / 1000) + 60;
+  const j = await getJson(`${MIRROR}/contracts/${c.lend}/results/logs?topic0=${LIQUIDATED}&timestamp=gte:${from}&timestamp=lte:${to}&order=asc&limit=100`);
+  const label = { [c.vault.toLowerCase()]: "protected", [c.unprotectedVault.toLowerCase()]: "unprotected" };
+  return (j.logs || []).map((l) => {
+    const vault = "0x" + l.topics[1].slice(26);
+    const penalty = BigInt("0x" + l.data.slice(2 + 128, 2 + 192));
+    return { t: new Date(Number(l.timestamp) * 1000).toISOString(), target: label[vault.toLowerCase()], vault, penaltyUsd: Number(penalty) / 1e18, tx: l.transaction_hash };
+  }).filter((e) => e.target);
+}
+
+async function hbarUsdP() {
+  if (Date.now() - cacheP.hbarUsd.at > 60000) {
+    try { cacheP.hbarUsd = { at: Date.now(), v: Number((await getJson("https://api.coinbase.com/v2/prices/HBAR-USD/spot")).data.amount) }; } catch {}
+  }
+  return cacheP.hbarUsd.v;
+}
+
+async function publicState() {
+  const dep = await deployments();
+  const c = dep.contracts;
+  const since = Date.parse(dep.resetAt || dep.deployedAt || 0) || 0;
+  const [chain, hcs, liquidations, acct, hbarUsd] = await Promise.all([
+    readChain(c), readHcs(dep.hcsTopicId, since), readLiquidations(c, since),
+    getJson(`${MIRROR}/accounts/${dep.accounts.agent}?transactions=false`).catch(() => null), hbarUsdP(),
+  ]);
+  const vault = c.vault.toLowerCase();
+  const thisRun = (m) => m.ts >= since && m.body && (!m.body.vault || String(m.body.vault).toLowerCase() === vault);
+  const decisions = hcs.filter((m) => thisRun(m) && m.body.type === "decision").map((m) => ({ ...m.body, hcsSeq: m.seq })).reverse();
+  const hb = hcs.find((m) => m.body && m.body.type === "heartbeat");
+  const lastDecision = decisions[decisions.length - 1];
+  const model = (hb && hb.body.model) || (lastDecision && /claude/.test(lastDecision.by) ? lastDecision.by : null);
+  return {
+    now: Date.now(), contracts: c, topic: dep.hcsTopicId,
+    protected: chain.p, unprotected: chain.u,
+    agent: { updatedAt: hb ? hb.ts : null, model, hbar: acct ? acct.balance.balance / 1e8 : null, decisions },
+    liquidations, hcs: hcs.slice(0, 12), lastHeartbeatTs: hb ? hb.ts : null, hbarUsd, erc8004: dep.erc8004 || null,
+  };
+}
+
 async function tick() {
   try {
-    const r = await fetch("/api/state", { cache: "no-store" });
-    const d = await r.json();
-    if (!d.error) render(d);
-  } catch (e) {}
-  setTimeout(tick, 3000);
+    const d = PUBLIC ? await publicState() : await (await fetch("/api/state", { cache: "no-store" })).json();
+    if (!d.error) { render(d); $("srcnote").textContent = ""; }
+  } catch (e) {
+    $("srcnote").textContent = "Could not reach Hedera just now — retrying…";
+  }
+  setTimeout(tick, PUBLIC ? 6000 : 3000);
 }
+if (PUBLIC) $("publicnote").style.display = "block";
 tick();
 </script>
 </body>
