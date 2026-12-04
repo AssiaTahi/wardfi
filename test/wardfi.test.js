@@ -22,6 +22,8 @@ async function deploy() {
   await usdc.setMinter(pool, true);
   await weth.setMinter(pool, true);
   await pool.connect(feeder).setDepth(E(60)); // 60 WETH / 180k USDC: ~200x a $900 sale
+  await pool.setKeeper(oracle); // the oracle re-centres the pool in the same tx as each price update
+  await oracle.setSyncTarget(pool);
 
   const Vault = await ethers.getContractFactory("PolicyVault");
 
@@ -47,10 +49,7 @@ async function deploy() {
   await usdc.mint(liquidator, U(10_000));
   await usdc.connect(liquidator).approve(lend, ethers.MaxUint256);
 
-  const setPrice = async (usd) => {
-    await oracle.connect(feeder).setPrice(P(usd), 1);
-    await pool.connect(feeder).sync();
-  };
+  const setPrice = (usd) => oracle.connect(feeder).setPrice(P(usd), 1); // pool synced in the same tx
 
   return { owner, agent, liquidator, attacker, feeder, owner2, usdc, weth, oracle, lend, pool, vault, naked, setPrice };
 }
@@ -123,10 +122,19 @@ describe("WardFi", function () {
     it("refuses a sale worse than oracle − (penalty − 1%) — retry smaller works", async function () {
       const { vault, agent, pool, feeder, setPrice } = await loadFixture(deploy);
       await setPrice(2030);
-      await pool.connect(feeder).setDepth(E(3)); // shallow pool
+      await pool.setDepth(E(3)); // shallow pool (owner)
       await expect(vault.connect(agent).rescueDeleverage(E(0.47))).to.be.revertedWith("slippage");
       await vault.connect(agent).rescueDeleverage(E(0.1)); // smaller sale, lower target
       expect(hf(await vault.healthFactor())).to.be.gt(1.02);
+    });
+  });
+
+  describe("oracle and pool move together", function () {
+    it("a price update re-centres the pool in the same transaction", async function () {
+      const { pool, setPrice } = await loadFixture(deploy);
+      await setPrice(2030);
+      const poolPrice = Number(ethers.formatUnits(await pool.reserveUsdc(), 6)) / Number(ethers.formatEther(await pool.reserveWeth()));
+      expect(poolPrice).to.be.closeTo(2030, 0.01);
     });
   });
 
@@ -150,9 +158,10 @@ describe("WardFi", function () {
     });
 
     it("deleverage is refused if the pool price is stale and too low vs the oracle", async function () {
-      const { vault, agent, oracle, pool, feeder, setPrice } = await loadFixture(deploy);
+      const { vault, agent, oracle, feeder, setPrice } = await loadFixture(deploy);
       await setPrice(1900); // pool centred at $1900
-      await oracle.connect(feeder).setPrice(P(2030), 1); // oracle moves up, pool not re-synced (-6.4%)
+      await oracle.setSyncTarget(ethers.ZeroAddress); // simulate a pool that lags the oracle
+      await oracle.connect(feeder).setPrice(P(2030), 1); // oracle moves up, pool stays at $1900 (-6.4%)
       // HF ~1.015 < 1.05: deleverage allowed, but the pool pays < oracle − 7% after fee+slippage
       await expect(vault.connect(agent).rescueDeleverage(E(0.47))).to.be.revertedWith("slippage");
     });

@@ -1,7 +1,7 @@
 {
   "network": "hedera",
   "chainId": 296,
-  "deployedAt": "2026-12-03T18:26:08.184Z",
+  "deployedAt": "2026-12-04T09:18:34.865Z",
   "accounts": {
     "owner": "0x205f9189DF4A8Aa8e679609b4b8f7fC325aB313E",
     "agent": "0xE3D9F202D0dc811628Ba7923721Ed1fAa56D4421",
@@ -9,13 +9,44 @@
     "feeder": "0x9F43C77d3D2340A45889550C3eA0B95ca934252b"
   },
   "contracts": {
-    "usdc": "0x5047f703749BA6748C08eBB41f5C6f68C3a85a84",
-    "weth": "0x001be84eae8495A91eA1A423ebA2317A8f746432",
-    "oracle": "0x6C7b5FaF7Df5bfE4247d56F1d184b15b2971Ba3b",
-    "lend": "0x828D98b2a3F3761392B37aE2d1631eb35Ac9bA80",
-    "pool": "0x946907A66D83bB954B53982343A14477590141b2",
-    "vault": "0x70e8Fe1f18477be0bCCd00ec7EEB5a930F99FfD4",
-    "unprotectedVault": "0x22a8C0C60FeeEa08e52d6A73609c23563C540Dd7"
+    "usdc": "0x5a182719d5918321c50e0405fb7af318765175aA",
+    "weth": "0x6E26C3e34BF363610e9396bd73a4085A41291172",
+    "oracle": "0xC9A85B52306D222769afC3a7a3a836C24b9C05f4",
+    "lend": "0xE750b2B5CBDbfad3515c9E42E0E6BAdb95699f7c",
+    "pool": "0xb46f744aB88FEfB06Ce101760a14f7Fb0Ba634a9",
+    "vault": "0x89F6a7dD358e9d0cD307B026CEEE01aCd7cA0a1d",
+    "unprotectedVault": "0x5503E9dFf60668c1084634202781e77337174504"
   },
-  "hcsTopicId": "0.0.11717279"
+  "hcsTopicId": "0.0.11717279",
+  "previousDeployments": [
+    {
+      "note": "v1 (oracle and pool updated in separate txs)",
+      "contracts": {
+        "usdc": "0x5047f703749BA6748C08eBB41f5C6f68C3a85a84",
+        "weth": "0x001be84eae8495A91eA1A423ebA2317A8f746432",
+        "oracle": "0x6C7b5FaF7Df5bfE4247d56F1d184b15b2971Ba3b",
+        "lend": "0x828D98b2a3F3761392B37aE2d1631eb35Ac9bA80",
+        "pool": "0x946907A66D83bB954B53982343A14477590141b2",
+        "vault": "0xBeF73402CDFb9945AB80022B59E1AE62b7f72A0F",
+        "unprotectedVault": "0x295a61710dB2D3bc3d0E80332E6a9460668cc629"
+      },
+      "previousVaults": [
+        {
+          "vault": "0x70e8Fe1f18477be0bCCd00ec7EEB5a930F99FfD4",
+          "unprotectedVault": "0x22a8C0C60FeeEa08e52d6A73609c23563C540Dd7"
+        },
+        {
+          "vault": "0x985F5705d22088f959e9A253525A570f5Db66BdF",
+          "unprotectedVault": "0x9b19fdF6F6017C2bD644E3BFd9aE9aB13e6FcDf5"
+        }
+      ]
+    }
+  ],
+  "previousVaults": [
+    {
+      "vault": "0x06135330FE19aCa85180a8cD61f71B54828ff4CD",
+      "unprotectedVault": "0x8641C13407c5B1A055A8fD87Ee7Baf85ba294B2e"
+    }
+  ],
+  "resetAt": "2026-12-04T09:20:48.943Z"
 }

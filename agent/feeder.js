@@ -2,7 +2,7 @@
 //   node agent/feeder.js live    → pushes the REAL ETH/USD price (Coinbase) every 30 s  ("PRIX RÉEL")
 //   node agent/feeder.js crash   → replayable crash scenario                            ("SCÉNARIO SIMULÉ")
 //   node agent/feeder.js set 1500 → one scripted price
-// After each price update the demo pool is re-centred on the oracle (stands in for arbitrageurs).
+// Each price update also re-centres the demo pool in the same tx (stands in for arbitrageurs).
 const { wallet, contracts, ethers } = require("./config");
 
 const feeder = wallet("ORACLE_FEEDER_PRIVATE_KEY");
@@ -16,8 +16,7 @@ async function realPrice() {
 
 async function push(price, mode) {
   const p8 = BigInt(Math.round(price * 1e8));
-  await (await c.oracle.setPrice(p8, mode, { gasLimit: 300_000 })).wait();
-  await (await c.pool.sync({ gasLimit: 500_000 })).wait();
+  await (await c.oracle.setPrice(p8, mode, { gasLimit: 800_000 })).wait(); // also re-centres the pool
   const label = mode === 0 ? "PRIX RÉEL" : "SCÉNARIO SIMULÉ";
   const [hfP, hfU] = await Promise.all([c.vault.healthFactor(), c.unprotectedVault.healthFactor()]);
   const f = (x) => (x === ethers.MaxUint256 ? "∞" : Number(ethers.formatEther(x)).toFixed(3));

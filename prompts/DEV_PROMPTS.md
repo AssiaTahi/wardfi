@@ -23,3 +23,10 @@ Main instructions given to the coding assistant, in order.
    trail and heartbeat, low-HBAR and low-budget alerts. Plus a competing
    liquidator bot and an oracle feeder (live price / replayable crash)."
    The agent's runtime prompt is in prompts/agent_system.md.
+6. **Dec 4, morning** — "Add a script to replay the demo with fresh positions.
+   Test the no-budget path on Hedera." Two issues found on testnet and fixed:
+   the model was called even when only one option was allowed, and it could
+   sell collateral in the 1.02–1.05 band where the spec says to ask the owner
+   first — now the code filters the allowed options before the model chooses.
+7. **Dec 4, morning** — "Remove the oracle/pool race at the root: the oracle
+   re-centres the demo pool in the same transaction."

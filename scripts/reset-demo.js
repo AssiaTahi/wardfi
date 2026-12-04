@@ -36,7 +36,7 @@ async function main() {
   const price = Number((await r.json()).data.amount);
   console.log(`Real ETH price $${price} | budget ${budgetPct * 100}% of debt | pool depth ${depth} WETH`);
 
-  await send("oracle → real price (PRIX RÉEL)", oracle.setPrice(BigInt(Math.round(price * 1e8)), 0));
+  await send("oracle → real price (PRIX RÉEL)", oracle.setPrice(BigInt(Math.round(price * 1e8)), 0, { gasLimit: 800_000 }));
   await send(`pool depth ${depth} WETH at oracle price`, pool.setDepth(E(depth)));
 
   const Vault = await ethers.getContractFactory("PolicyVault");

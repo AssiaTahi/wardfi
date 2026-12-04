@@ -66,6 +66,8 @@ async function main() {
   await send("pool may mint tUSDC", usdc.setMinter(await pool.getAddress(), true));
   await send("pool may mint tWETH", weth.setMinter(await pool.getAddress(), true));
   await send("pool depth 60 WETH", pool.setDepth(E(60)));
+  await send("pool keeper = oracle", pool.setKeeper(await oracle.getAddress()));
+  await send("oracle syncs pool on every update", oracle.setSyncTarget(await pool.getAddress()));
   await send("lend liquidity 1M tUSDC", usdc.mint(await lend.getAddress(), U(1_000_000)));
   await send("vault agent set", vault.setAgent(agent.address));
 
@@ -89,7 +91,11 @@ async function main() {
     usdc.connect(liquidator).approve(await lend.getAddress(), ethers.MaxUint256)
   );
 
+  const prev = fs.existsSync(path.join(__dirname, "..", "deployments", `${hre.network.name}.json`))
+    ? JSON.parse(fs.readFileSync(path.join(__dirname, "..", "deployments", `${hre.network.name}.json`), "utf8"))
+    : {};
   const out = {
+    hcsTopicId: prev.hcsTopicId,
     network: hre.network.name,
     chainId: Number((await ethers.provider.getNetwork()).chainId),
     deployedAt: new Date().toISOString(),
