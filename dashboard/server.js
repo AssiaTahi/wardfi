@@ -36,6 +36,16 @@ async function hcsFeed(topic) {
   }
 }
 
+let hbarUsd = { at: 0, v: null };
+async function hbarPrice() {
+  if (Date.now() - hbarUsd.at < 60000) return hbarUsd.v;
+  try {
+    const r = await fetch("https://api.coinbase.com/v2/prices/HBAR-USD/spot");
+    hbarUsd = { at: Date.now(), v: Number((await r.json()).data.amount) };
+  } catch {}
+  return hbarUsd.v;
+}
+
 let cache = { at: 0, data: null };
 async function state() {
   if (Date.now() - cache.at < 2500 && cache.data) return cache.data;
@@ -43,7 +53,7 @@ async function state() {
   const c = contracts();
   const vault = new ethers.Contract(dep.contracts.vault, c.vault.interface, provider);
   const naked = new ethers.Contract(dep.contracts.unprotectedVault, c.vault.interface, provider);
-  const [p, u, feed] = await Promise.all([readState(c, vault), readState(c, naked), hcsFeed(dep.hcsTopicId)]);
+  const [p, u, feed, hbar] = await Promise.all([readState(c, vault), readState(c, naked), hcsFeed(dep.hcsTopicId), hbarPrice()]);
   const strip = (s) => ({ ...s, raw: undefined, hf: Number.isFinite(s.hf) ? s.hf : null });
   const agent = readJson("agent.json");
   const liq = readJson("liquidator.json");
@@ -66,6 +76,7 @@ async function state() {
       ),
       hcs: feed,
       lastHeartbeatTs: lastHeartbeat ? lastHeartbeat.ts : null,
+      hbarUsd: hbar,
     },
   };
   return cache.data;

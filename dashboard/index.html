@@ -164,10 +164,11 @@ function bar(el, hf) {
   }
   el.querySelector(".needle").style.left = `calc(${hf == null ? 100 : pos(hf)}% - 3px)`;
 }
-function status(hf, liquidated) {
+function status(hf, nLiq) {
   if (hf == null) return ["no debt", "good"];
   if (hf < 1.0) return ["LIQUIDATABLE", "bad"];
-  if (liquidated) return ["liquidated", "bad"];
+  // after a partial liquidation the HF goes back up: say so, or "liquidated at 1.036" looks wrong
+  if (nLiq) return [`liquidated ${nLiq}× · HF shown is after liquidation`, "bad"];
   if (hf < 1.05) return ["emergency", "bad"];
   if (hf < 1.15) return ["at risk", "warn"];
   if (hf < 1.3) return ["watch", "warn"];
@@ -189,11 +190,21 @@ function render(d) {
   const decisions = (d.agent && d.agent.decisions) || [];
   const acted = decisions.filter((x) => x.tx);
   const costP = acted.reduce((a, x) => a + (x.costUsd || 0), 0) + penP;
+  const repaid = acted.filter((x) => x.action === "repay").reduce((a, x) => a + (x.amount || 0), 0);
+  const feesHbar = acted.reduce((a, x) => a + (x.feeHbar || 0), 0);
 
-  for (const [k, s, liqs, extra] of [["U", u, liqU, []], ["P", p, liqP, [["Rescue budget", usd(s0(p.budget)) + " USDC"], ["Rescues", acted.length]]]]) {
+  // rescue budget status (alert below 30% of the initial budget)
+  const initialBudget = s0(p.budget) + repaid;
+  const budgetTxt = p.budget < 0.01 && initialBudget > 0
+    ? `<span class="bad">$0.00 · EMPTY — owner must top up</span>`
+    : initialBudget > 0 && p.budget < 0.3 * initialBudget
+      ? `<span class="warn">${usd(p.budget)} · below 30%</span>`
+      : usd(s0(p.budget)) + " USDC";
+
+  for (const [k, s, liqs, extra] of [["U", u, liqU, []], ["P", p, liqP, [["Rescue budget", budgetTxt], ["Rescues", acted.length]]]]) {
     $("hf" + k).textContent = s.hf == null ? "∞" : s.hf.toFixed(3);
     $("hf" + k).className = "hf " + hfColor(s.hf);
-    const [txt, cls] = status(s.hf, liqs.length > 0);
+    const [txt, cls] = status(s.hf, liqs.length);
     $("st" + k).textContent = txt; $("st" + k).className = "status " + cls;
     bar($("bar" + k), s.hf);
     const rows = [["Collateral", s.collateral.toFixed(4) + " WETH"], ["Debt", usd(s.debt) + " USDC"], ...extra,
@@ -202,15 +213,19 @@ function render(d) {
   }
   $("penU").textContent = usd(penU);
   $("costP").textContent = usd(costP);
-  const repaid = acted.filter((x) => x.action === "repay").reduce((a, x) => a + (x.amount || 0), 0);
-  $("usedP").textContent = repaid ? `budget used to repay debt: ${usd(repaid)} (not a loss: debt −${usd(repaid)})` : "";
+  const feesUsd = d.hbarUsd ? feesHbar * d.hbarUsd : null;
+  $("usedP").innerHTML = [
+    acted.length ? `+ network fees ${feesHbar.toFixed(3)} HBAR${feesUsd != null ? ` ≈ $${feesUsd.toFixed(4)}` : ""} (${acted.length} tx)` : "",
+    repaid ? `budget used to repay debt: ${usd(repaid)} — not a loss, the debt went down by the same amount` : "",
+  ].filter(Boolean).join("<br>");
   $("saved").textContent = usd(Math.max(0, penU - costP));
 
   // heartbeat / liveness
   const last = Math.max(d.lastHeartbeatTs || 0, (d.agent && d.agent.updatedAt) || 0);
   const age = last ? Math.round((d.now - last) / 1000) : null;
-  const col = age == null ? "var(--red)" : age < 30 ? "var(--green)" : age < 120 ? "var(--amber)" : "var(--red)";
-  $("alive").innerHTML = `<span class="dot" style="background:${col}"></span>last sign of life: <b>${age == null ? "never" : age + " s ago"}</b>`;
+  const col = age == null ? "var(--red)" : age < 30 ? "var(--green)" : age < 60 ? "var(--amber)" : "var(--red)";
+  const ageTxt = age == null ? "never" : age < 60 ? age + " s ago" : `${age} s ago — agent stopped?`;
+  $("alive").innerHTML = `<span class="dot" style="background:${col}"></span>last sign of life: <b style="color:${age != null && age >= 60 ? "var(--red)" : "inherit"}">${ageTxt}</b>`;
   $("model").textContent = (d.agent && d.agent.model) || "offline";
   $("hbar").textContent = d.agent && d.agent.hbar != null ? d.agent.hbar.toFixed(1) + " HBAR" : "—";
 
@@ -223,12 +238,14 @@ function render(d) {
     $("opts").innerHTML = `<tr><th>Option</th><th>HF after</th><th>Cost</th><th>Expected penalty</th></tr>` +
       (last1.options || []).map((o) => `<tr class="${o.id === last1.choice ? "chosen" : ""}"><td>${o.id}</td><td>${o.hf_after}</td><td>${usd(o.cost)}</td><td>${o.exp_penalty != null ? usd(o.exp_penalty) : "—"}</td></tr>`).join("");
     $("dlinks").innerHTML = [last1.tx && `<a target="_blank" href="${scan("transaction", last1.tx)}">transaction ↗</a>`,
-      last1.hfAfter != null && `HF after: <b>${last1.hfAfter}</b>`, last1.hcsSeq && `HCS #${last1.hcsSeq}`, last1.error && `<span class="bad">${last1.error}</span>`].filter(Boolean).join(" · ");
+      last1.hfAfter != null && `HF after: <b>${last1.hfAfter}</b>`,
+      last1.targetMissed && `<span class="warn">target 1.40 not reached: ${last1.targetMissed}</span>`,
+      last1.hcsSeq && `HCS #${last1.hcsSeq}`, last1.error && `<span class="bad">${last1.error}</span>`].filter(Boolean).join(" · ");
   }
 
   // activity feed
   const items = [
-    ...decisions.map((x) => ({ t: x.t, html: `🧠 <b>${x.choice}</b> at HF ${x.hf}${x.hfAfter != null ? ` → <b class="good">${x.hfAfter}</b>` : ""} ${x.tx ? `<a target="_blank" href="${scan("transaction", x.tx)}">↗</a>` : ""}<br><span class="muted">${x.reason}</span>` })),
+    ...decisions.map((x) => ({ t: x.t, html: `🧠 <b>${x.choice}</b> at HF ${x.hf}${x.hfAfter != null ? ` → <b class="good">${x.hfAfter}</b>` : ""}${x.targetMissed ? ` <span class="warn">(target not reached: ${x.targetMissed})</span>` : ""} ${x.tx ? `<a target="_blank" href="${scan("transaction", x.tx)}">↗</a>` : ""}<br><span class="muted">${x.reason}</span>` })),
     ...d.liquidations.map((e) => ({ t: e.t, html: `💀 Liquidator hit the <b>${e.target}</b> position — penalty <b class="bad">${usd(e.penaltyUsd)}</b> <a target="_blank" href="${scan("transaction", e.tx)}">↗</a>` })),
   ].sort((a, b) => (a.t < b.t ? 1 : -1));
   $("activity").innerHTML = items.length ? items.map((i) => `<div class="ev"><div class="t">${tm(i.t)}</div><div>${i.html}</div></div>`).join("") : `<div class="muted">No activity yet.</div>`;

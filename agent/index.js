@@ -41,20 +41,22 @@ function persist(s, extra = {}) {
   );
 }
 
+// Network fee actually paid, in HBAR (the relay reports gas price in weibars, 18 decimals)
+const feeHbar = (rc) => Number(ethers.formatEther(rc.gasUsed * (rc.gasPrice || rc.effectiveGasPrice || 0n)));
+
 async function execute(choice) {
+  let tx;
   if (choice.action === "repay") {
     const amt = ethers.parseUnits(choice.amount_usdc.toFixed(6), 6);
     await c.vault.rescueRepay.staticCall(amt); // simulate first
-    const tx = await c.vault.rescueRepay(amt, { gasLimit: 1_500_000 });
-    return (await tx.wait()).hash;
-  }
-  if (choice.action === "deleverage") {
+    tx = await c.vault.rescueRepay(amt, { gasLimit: 1_500_000 });
+  } else if (choice.action === "deleverage") {
     const w = ethers.parseEther(choice.amount_weth.toFixed(18));
     await c.vault.rescueDeleverage.staticCall(w); // simulate first
-    const tx = await c.vault.rescueDeleverage(w, { gasLimit: 2_000_000 });
-    return (await tx.wait()).hash;
-  }
-  return null;
+    tx = await c.vault.rescueDeleverage(w, { gasLimit: 2_000_000 });
+  } else return null;
+  const rc = await tx.wait();
+  return { hash: rc.hash, feeHbar: feeHbar(rc) };
 }
 
 async function handle(s) {
@@ -141,14 +143,19 @@ async function handle(s) {
         record.retry = next.option_id;
         tx = await execute(next);
       }
-      record.tx = tx;
+      record.tx = tx.hash;
+      record.feeHbar = tx.feeHbar;
       record.action = d.choice.action;
       record.costUsd = d.choice.cost_usd || 0;
       record.amount = d.choice.amount_usdc ?? d.choice.amount_weth;
       mem.lastActionAt = now;
       const after = await readState(c, c.vault);
       record.hfAfter = Number(fmt(after.hf, 4));
-      await notify(`🛡️ ${d.choice.option_id}: HF ${fmt(s.hf)} → ${fmt(after.hf)}. ${d.reason} https://hashscan.io/testnet/transaction/${tx}`);
+      // Explain a target miss (a decision, not a bug)
+      if (after.hf < T.TARGET - 0.02) {
+        record.targetMissed = after.budget < 0.01 ? "budget exhausted" : d.choice.action === "repay" && !emergency ? "daily cap (20% of debt)" : "pool too shallow for a larger sale";
+      }
+      await notify(`🛡️ ${d.choice.option_id}: HF ${fmt(s.hf)} → ${fmt(after.hf)}${record.targetMissed ? ` (target ${T.TARGET} not reached: ${record.targetMissed})` : ""}. ${d.reason} https://hashscan.io/testnet/transaction/${tx.hash}`);
     }
   } catch (e) {
     record.error = (e.shortMessage || e.message || String(e)).slice(0, 200);
