@@ -41,6 +41,23 @@ hand. My part was to direct, decide, review, run and test.
 | README.md, this file, [docs/stolen-key-demo.md](docs/stolen-key-demo.md) | Claude Code | Reviewed the content, with the help of Claude on claude.ai |
 | Demo video (recorded Dec 5) | **Me** | My own voice and screen recording; Claude Code helps with the script and the English subtitles |
 
+## Decisions I made
+
+Claude Code or the claude.ai reviewer often proposed the options; choosing between them was my job.
+Some of these choices went against the first proposal.
+
+| Date | Decision |
+|---|---|
+| Dec 2 | Build the opposite of my liquidation bot, a guardian for borrowers, on Hedera, aiming at the *Smartest DeFi Agent* prize |
+| Dec 2 | The daily repay cap is a **percentage of the debt** (20%/day), not a fixed $50 that would not scale with the loan |
+| Dec 2 | When the budget is empty, **sell just enough collateral**: the slippage costs less than the 5–10% liquidation penalty |
+| Dec 2 | Never claim that splitting a sale lowers slippage: without arbitrageurs on a testnet, it is not true |
+| Dec 2 | A **duel** for the demo (same loan with and without WardFi, same liquidator), and the AI budget (~€5 of API credits; Haiku in development, Opus for the demo) |
+| Dec 3 | Alerts go to **Discord**, not Telegram, after my Telegram account was locked |
+| Dec 4 | Video in **French, my own voice**, with English subtitles; ERC-8004 and x402 only with strict time limits |
+| Dec 4 | The AI **may only quote figures computed by code**, and the "risk" is called a **risk score** (a heuristic, not a probability), suggested by the reviewer and applied everywhere |
+| Dec 4 | Which partner prizes to apply for and which to drop (ENS: another chain; ParticleCS: would replace the core) |
+
 **Handled only by me, never by an AI:** all private keys and API keys (kept in a local `.env` that
 is never committed and never shown to the assistant), the Hedera testnet account, the Anthropic API
 key, the Discord webhook, the GitHub repository settings, and the choice of which partner prizes to
