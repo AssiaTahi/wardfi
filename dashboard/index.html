@@ -24,6 +24,9 @@
   .spacer { flex: 1; }
   .pill { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--muted); background: var(--panel); }
   .pill b { color: var(--text); font-weight: 600; }
+  .pill { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #alive { min-width: 235px; }
+  .feed { overflow-anchor: none; }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
 
   .price { display: flex; align-items: baseline; gap: 14px; margin: 18px 0 6px; }
@@ -132,7 +135,22 @@
 </div>
 
 <script>
-const $ = (id) => document.getElementById(id);
+// $() returns the element wrapped so that writing the same value again is a no-op:
+// only blocks whose content really changed are repainted (no flicker, scroll kept).
+const $ = (id) => {
+  const el = document.getElementById(id);
+  return new Proxy(el, {
+    set(t, prop, v) {
+      const k = "__last_" + String(prop);
+      if (t[k] !== v) { t[k] = v; t[prop] = v; }
+      return true;
+    },
+    get(t, prop) {
+      const v = t[prop];
+      return typeof v === "function" ? v.bind(t) : v;
+    },
+  });
+};
 const usd = (x) => "$" + Number(x || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const scan = (kind, id) => `https://hashscan.io/testnet/${kind}/${id}`;
 const tm = (t) => new Date(t).toLocaleTimeString("fr-FR");
