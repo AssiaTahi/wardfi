@@ -47,7 +47,7 @@ const T = {
   EMERGENCY: 1.05,
   CRITICAL: 1.02,
   TARGET: 1.4,
-  FALLBACK_TARGETS: [1.4, 1.3, 1.2, 1.1], // lower target if the pool is too shallow
+  FALLBACK_TARGETS: [1.4, 1.3, 1.2, 1.1, 1.05], // lower target if the pool is too shallow
 };
 
 const LIQ = { LT: 0.8, PENALTY: 0.08, CLOSE_FACTOR: 0.5, MAX_SLIPPAGE: 0.07, POOL_FEE: 0.003 };

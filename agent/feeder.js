@@ -30,11 +30,16 @@ async function priceForHf(hf) {
 }
 
 async function crash() {
-  // Drive the unprotected position from ~1.30 down to 0.95 in steps (≈ 3 min).
+  // Smooth, replayable crash: every price step is computed ONCE, up front, from the
+  // starting position (HF 1.30 → 0.95 for an untouched position, ≈ 3 min).
+  // Recomputing after a liquidation would create an artificial −13% gap.
   const steps = [1.28, 1.2, 1.14, 1.1, 1.07, 1.04, 1.01, 0.98, 0.95];
+  const prices = [];
+  for (const hf of steps) prices.push(await priceForHf(hf));
+  console.log("Crash path:", prices.map((p) => "$" + p.toFixed(0)).join(" → "));
   const stepMs = Number(process.env.CRASH_STEP_MS || 20000);
-  for (const hf of steps) {
-    await push(await priceForHf(hf), 1);
+  for (const p of prices) {
+    await push(p, 1);
     await sleep(stepMs);
   }
   console.log("Crash scenario finished.");

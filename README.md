@@ -102,7 +102,8 @@ flowchart LR
 4. **Claude picks one option** by id and explains the trade-off in plain words
    (`messages.parse` with a JSON schema). It never invents amounts.
    If only one option is allowed, the model is not called.
-5. **Deterministic fallback** if the model times out, errors or returns an unknown id.
+5. **Deterministic fallback** if the model times out, errors or returns an unknown id — and
+   **speed first when critical**: below HF 1.02 the rule acts at once, without waiting for the model.
 6. **Simulate** the transaction (`staticCall`) — then send it. If the vault refuses a sale, retry
    with a smaller amount / lower target.
 7. **Notify** (Discord) and **log** the full decision (inputs, options, choice, reason, tx) to HCS.
@@ -177,6 +178,14 @@ Useful env: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`; the demo uses `claude
 - **If the agent is down, the position is not protected.** The dashboard shows the "last sign of
   life" (HCS heartbeat); an external watchdog is listed below.
 - The liquidation-risk estimate for "do nothing" is a simple heuristic, not a price model.
+- **A single price gap from "healthy" to "below 1.0"** (e.g. −13% in one oracle update) cannot be
+  defended by any guardian that reacts after the update: guardian and liquidator then race for the
+  same block. WardFi narrows the window (3 s polling below HF 1.15, and below HF 1.02 it acts on the
+  deterministic rule at once instead of waiting seconds for the model), and the rescue budget lets
+  it act early, at HF 1.15. Seen on testnet with an artificial gap; fixed in the demo scenario.
+- **Shallow pool**: when a sale back to 1.40 would cost more than the vault allows (oracle − 7%),
+  the agent lowers its target (1.30 → 1.20 → 1.10 → 1.05). Tested on Hedera with a 6 WETH pool:
+  1.01 → 1.10 first, then 1.035 → 1.40 at the next step.
 
 ## Later (ideas not in scope for the hackathon)
 

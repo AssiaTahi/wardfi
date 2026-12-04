@@ -47,3 +47,9 @@ Main instructions given to the coding assistant, in order.
 12. **Dec 4, ~12:20** — "Live 'stolen agent key' demo on Hedera: send each attack
     on-chain so the refusal is visible on HashScan, then show the one allowed
     action succeeding with the same key."
+13. **Dec 4, ~12:30** — "Measure Opus latency/cost on a full demo; test a shallow
+    pool." Found on Hedera: (a) the option search missed small sales in a shallow
+    pool (HF is not monotonic in the amount sold) — fixed, plus a 1.05 fallback
+    target; (b) the liquidator beat the agent after an artificial −13% gap in the
+    crash script — fixed the script (precomputed path) and added a critical fast
+    path (rule acts at once below HF 1.02) and 3 s polling below HF 1.15.

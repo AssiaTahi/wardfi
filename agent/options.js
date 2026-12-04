@@ -15,12 +15,22 @@ function poolOut(wethIn, pool) {
   return (inWithFee * pool.usdc) / (pool.weth + inWithFee);
 }
 
-// Collateral to sell so HF reaches `target` (binary search; HF rises with w).
+// Collateral to sell so HF reaches `target`.
+// HF rises with the amount sold only up to a point: in a shallow pool, selling more
+// eventually gets so little USDC that HF falls again. So scan for the first amount that
+// reaches the target (on the rising part), then refine by binary search.
 function wethToSellFor(target, s) {
-  let lo = 0;
-  let hi = s.collateral * 0.95;
   const after = (w) => hfOf(s.collateral - w, s.debt - poolOut(w, s.pool), s.price);
-  if (after(hi) < target) return null;
+  const max = s.collateral * 0.95;
+  const STEPS = 400;
+  let lo = 0;
+  let hi = null;
+  for (let i = 1; i <= STEPS; i++) {
+    const w = (max * i) / STEPS;
+    if (after(w) >= target) { hi = w; break; }
+    lo = w;
+  }
+  if (hi == null) return null;
   for (let i = 0; i < 60; i++) {
     const mid = (lo + hi) / 2;
     if (after(mid) < target) lo = mid;

@@ -4,12 +4,13 @@ const fs = require("fs");
 const path = require("path");
 const { ROOT, deployments, provider, wallet, contracts, T, ethers } = require("./config");
 const { readState } = require("./state");
-const { computeOptions } = require("./options");
+const { computeOptions, fallbackChoice } = require("./options");
 const { decide, MODEL } = require("./brain");
 const { notify } = require("./notify");
 const hcs = require("./hcs");
 
 const TICK_MS = Number(process.env.AGENT_TICK_MS || 8000);
+const FAST_TICK_MS = Number(process.env.AGENT_FAST_TICK_MS || 3000); // used while HF < 1.15
 const COOLDOWN_S = Number(process.env.AGENT_COOLDOWN_S || 60);
 const ASK_WAIT_S = Number(process.env.AGENT_ASK_WAIT_S || 600);
 const HEARTBEAT_S = 60;
@@ -114,7 +115,11 @@ async function handle(s) {
     return;
   }
 
-  const d = await decide(s, opts, mem);
+  // Critical (HF < 1.02): speed beats deliberation — act on the deterministic rule now,
+  // do not wait seconds for the model while a liquidator may be one block away.
+  const d = s.hf < T.CRITICAL
+    ? { choice: fallbackChoice(s, opts), reason: `Critical HF ${fmt(s.hf)} < ${T.CRITICAL}: acting immediately on the deterministic rule (no time to wait for the model).`, by: "rule (critical: speed first)" }
+    : await decide(s, opts, mem);
   const record = {
     t: new Date().toISOString(),
     hf: Number(fmt(s.hf, 4)),
@@ -157,7 +162,10 @@ async function handle(s) {
       record.hfAfter = Number(fmt(after.hf, 4));
       // Explain a target miss (a decision, not a bug)
       if (after.hf < T.TARGET - 0.02) {
-        record.targetMissed = after.budget < 0.01 ? "budget exhausted" : d.choice.action === "repay" && !emergency ? "daily cap (20% of debt)" : "pool too shallow for a larger sale";
+        const act = record.retry ? "deleverage" : d.choice.action;
+        record.targetMissed = act === "deleverage"
+          ? "pool too shallow: a bigger sale would cost more than the vault allows"
+          : after.budget < 0.01 ? "budget exhausted" : !emergency ? "daily cap (20% of debt)" : "budget limit";
       }
       await notify(`🛡️ ${d.choice.option_id}: HF ${fmt(s.hf)} → ${fmt(after.hf)}${record.targetMissed ? ` (target ${T.TARGET} not reached: ${record.targetMissed})` : ""}. ${d.reason} https://hashscan.io/testnet/transaction/${tx.hash}`);
     }
@@ -197,6 +205,7 @@ async function main() {
   for (;;) {
     try {
       const s = await readState(c, c.vault);
+      mem.lastHf = s.hf;
       mem.priceHistory.push({ t: Date.now() / 1000, price: s.price });
       mem.priceHistory = mem.priceHistory.slice(-200);
       console.log(`[${new Date().toLocaleTimeString("fr-FR")}] ${s.priceMode} ETH $${s.price} | HF ${fmt(s.hf)} | budget ${s.budget.toFixed(2)} USDC`);
@@ -206,7 +215,7 @@ async function main() {
     } catch (e) {
       console.log("tick error:", e.shortMessage || e.message);
     }
-    await new Promise((r) => setTimeout(r, TICK_MS));
+    await new Promise((r) => setTimeout(r, mem.lastHf != null && mem.lastHf < T.ACT ? FAST_TICK_MS : TICK_MS));
   }
 }
 
