@@ -41,7 +41,8 @@ function wethToSellFor(target, s) {
 
 // Probability-of-liquidation heuristic for "do nothing":
 // price drop needed to reach HF 1.0 vs. the largest recent drop.
-// The 95% ceiling is deliberate: the heuristic never claims certainty above HF 1.0.
+// A risk SCORE (0–1), not a statistical probability: how fast the price is falling
+// compared with the margin left before HF 1.0. Capped at 0.95 so it never claims certainty above HF 1.0.
 function liquidationRiskDetail(s, priceHistory) {
   const recent = priceHistory.filter((p) => p.t >= Date.now() / 1000 - 600).map((p) => p.price);
   const peak = recent.length ? Math.max(...recent) : s.price;
@@ -66,8 +67,9 @@ function computeOptions(s, ctx) {
     action: "none",
     hf_after: r3(s.hf),
     cost_usd: 0,
-    expected_penalty_usd: r2(pLiq * liqLossUsd),
-    note: `Estimated liquidation risk ${(pLiq * 100).toFixed(0)}% → expected penalty ${r2(pLiq * liqLossUsd)} USD (penalty if liquidated: ${r2(liqLossUsd)} USD).`,
+    risk_score: Math.round(pLiq * 100),
+    risk_weighted_penalty_usd: r2(pLiq * liqLossUsd),
+    note: `Risk score ${(pLiq * 100).toFixed(0)}/100 (heuristic, not a probability) → risk-weighted penalty ${r2(pLiq * liqLossUsd)} USD (penalty if liquidated: ${r2(liqLossUsd)} USD).`,
   });
 
   // Repay from budget (contract trims to need, budget and — outside emergency — the daily cap)

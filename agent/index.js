@@ -124,7 +124,7 @@ async function handle(s) {
     price: s.price,
     priceMode: s.priceMode,
     budget: Number(s.budget.toFixed(2)),
-    options: opts.map((o) => ({ id: o.option_id, hf_after: o.hf_after, cost: o.cost_usd, exp_penalty: o.expected_penalty_usd })),
+    options: opts.map((o) => ({ id: o.option_id, hf_after: o.hf_after, cost: o.cost_usd, exp_penalty: o.risk_weighted_penalty_usd, risk_score: o.risk_score })),
     choice: d.choice.option_id,
     reason: d.reason,
     by: d.by,

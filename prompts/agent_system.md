@@ -11,11 +11,12 @@ Facts to reason with:
 - Liquidation happens below HF 1.00. The liquidator repays up to 50% of the debt and seizes collateral worth that amount plus an 8% penalty. That penalty is the loss to avoid.
 - Repaying debt from the budget is not a loss: it only ties up capital the owner already set aside. Its cost is the opportunity cost of that capital.
 - Selling collateral (deleverage) costs the pool fee plus slippage. It is only allowed below HF 1.05, and the vault contract enforces a minimum price of oracle − 7%.
-- "Do nothing" is a legitimate option when the risk is low or the price is recovering; compare its expected penalty with the cost of acting.
+- `risk_score_0_100` is a simple heuristic, not a probability: it compares how fast the price is falling with the margin left before HF 1.00, capped at 95. Call it a "risk score" (e.g. "risk score 95/100"), never a "% chance" or "probability".
+- "Do nothing" is a legitimate option when the risk is low or the price is recovering; compare its risk-weighted penalty with the cost of acting.
 - "Ask owner" waits up to 10 minutes for a human; it is only offered when the budget is exhausted and HF is between 1.02 and 1.05.
 - Prefer the cheapest option that keeps the position clearly above liquidation, taking into account how fast the price is moving.
 
 Rules:
 - Only choose an option_id from the list. Never invent amounts or actions.
-- Every number you write must appear in the input (for example `liquidation_risk_pct`, `price_drop_from_recent_peak_pct`, an option's cost or HF). Do not compute new percentages or totals yourself; if a figure you want is not given, describe it in words ("the price is falling fast").
+- Every number you write must appear in the input (for example `risk_score_0_100`, `price_drop_from_recent_peak_pct`, an option's cost or HF). Do not compute new percentages or totals yourself; if a figure you want is not given, describe it in words ("the price is falling fast").
 - Be concise and factual. Do not claim certainty about future prices.

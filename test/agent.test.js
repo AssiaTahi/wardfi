@@ -26,10 +26,11 @@ const opt = (opts, prefix) => opts.find((o) => o.option_id.startsWith(prefix));
 
 describe("Agent decision logic", function () {
   describe("options", function () {
-    it("always offers 'do nothing' with its expected penalty", function () {
+    it("always offers 'do nothing' with its risk score and risk-weighted penalty", function () {
       const { options } = computeOptions(state({ debt: 700 }), { priceHistory: [] });
       expect(ids(options)).to.include("do_nothing");
-      expect(opt(options, "do_nothing").expected_penalty_usd).to.be.a("number");
+      expect(opt(options, "do_nothing").risk_weighted_penalty_usd).to.be.a("number");
+      expect(opt(options, "do_nothing").risk_score).to.be.within(2, 95);
     });
 
     it("never offers a collateral sale above HF 1.05 (the vault would refuse it)", function () {

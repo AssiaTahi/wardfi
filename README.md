@@ -106,8 +106,10 @@ flowchart LR
 1. **Thresholds.** Alert below HF 1.30 (no repeat until HF > 1.35). Act below **1.15**, target **1.40**.
    Emergency below **1.05**. Deleverage immediately below **1.02**.
 2. **Code computes the options**, each simulated with the same formulas as the contracts:
-   - `do_nothing` — expected penalty = estimated liquidation risk × penalty. The risk compares the
-     price drop needed to reach HF 1.0 with the largest drop of the last 10 minutes.
+   - `do_nothing` — risk-weighted penalty = risk score × penalty. The **risk score** is a simple
+     heuristic, not a probability: it compares the price drop needed to reach HF 1.0 with the largest
+     drop of the last 10 minutes, capped at 95/100 so it never claims certainty. The model may only
+     quote figures the code gives it.
    - `repay` — from the owner's pre-approved rescue budget, up to what reaches the target.
      Repaying is **not a loss**: it only ties up capital set aside for this.
    - `deleverage_XXX` — sell collateral in the pool to reach target XXX. Cost = fee + slippage

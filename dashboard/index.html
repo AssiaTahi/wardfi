@@ -245,8 +245,8 @@ function render(d) {
     $("who").textContent = last1.by === "fallback" ? "deterministic fallback" : last1.by;
     $("dtime").textContent = tm(last1.t) + ` · HF ${last1.hf} · ${usd(last1.price)}`;
     $("reason").textContent = last1.reason;
-    $("opts").innerHTML = `<tr><th>Option</th><th>HF after</th><th>Cost</th><th>Expected penalty</th></tr>` +
-      (last1.options || []).map((o) => `<tr class="${o.id === last1.choice ? "chosen" : ""}"><td>${o.id}</td><td>${o.hf_after}</td><td>${usd(o.cost)}</td><td>${o.exp_penalty != null ? usd(o.exp_penalty) : "—"}</td></tr>`).join("");
+    $("opts").innerHTML = `<tr><th>Option</th><th>HF after</th><th>Cost</th><th title="penalty if liquidated × risk score (a heuristic, not a probability)">Risk-weighted penalty</th></tr>` +
+      (last1.options || []).map((o) => `<tr class="${o.id === last1.choice ? "chosen" : ""}"><td>${o.id}</td><td>${o.hf_after}</td><td>${usd(o.cost)}</td><td>${o.exp_penalty != null ? usd(o.exp_penalty) + (o.risk_score != null ? ` <span class="muted">(risk score ${o.risk_score}/100)</span>` : "") : "—"}</td></tr>`).join("");
     $("dlinks").innerHTML = [last1.tx && `<a target="_blank" href="${scan("transaction", last1.tx)}">transaction ↗</a>`,
       last1.hfAfter != null && `HF after: <b>${last1.hfAfter}</b>`,
       last1.targetMissed && `<span class="warn">target 1.40 not reached: ${last1.targetMissed}</span>`,

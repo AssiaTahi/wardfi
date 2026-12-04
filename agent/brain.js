@@ -37,7 +37,7 @@ function buildPrompt(s, options, ctx) {
         price_source: s.priceMode,
         recent_prices_oldest_first: recent,
         price_drop_from_recent_peak_pct: Number((recentDrop * 100).toFixed(1)),
-        liquidation_risk_pct: Math.round(pLiq * 100),
+        risk_score_0_100: Math.round(pLiq * 100),
         pool_depth: { weth: Number(s.pool.weth.toFixed(2)), usdc: Number(s.pool.usdc.toFixed(0)) },
       },
       rescue_budget_usdc: Number(s.budget.toFixed(2)),
