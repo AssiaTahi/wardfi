@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8" />
+<meta name="google" content="notranslate" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>WardFi — liquidation guardian on Hedera</title>
 <style>
@@ -107,7 +108,7 @@
 
   <div class="score">
     <div class="card"><div class="sub">Liquidation penalties — without WardFi</div><div class="big bad" id="penU">$0.00</div></div>
-    <div class="card"><div class="sub">Cost of rescues — with WardFi (fees + slippage)</div><div class="big" id="costP">$0.00</div></div>
+    <div class="card"><div class="sub">Cost of rescues — with WardFi (fees + slippage)</div><div class="big" id="costP">$0.00</div><div class="sub" id="usedP"></div></div>
     <div class="card"><div class="sub">Saved by WardFi <span class="muted">(testnet)</span></div><div class="big good" id="saved">$0.00</div></div>
   </div>
 
@@ -183,6 +184,8 @@ function render(d) {
   }
   $("penU").textContent = usd(penU);
   $("costP").textContent = usd(costP);
+  const repaid = acted.filter((x) => x.action === "repay").reduce((a, x) => a + (x.amount || 0), 0);
+  $("usedP").textContent = repaid ? `budget used to repay debt: ${usd(repaid)} (not a loss: debt −${usd(repaid)})` : "";
   $("saved").textContent = usd(Math.max(0, penU - costP));
 
   // heartbeat / liveness

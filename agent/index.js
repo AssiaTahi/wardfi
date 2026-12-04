@@ -144,6 +144,7 @@ async function handle(s) {
       record.tx = tx;
       record.action = d.choice.action;
       record.costUsd = d.choice.cost_usd || 0;
+      record.amount = d.choice.amount_usdc ?? d.choice.amount_weth;
       mem.lastActionAt = now;
       const after = await readState(c, c.vault);
       record.hfAfter = Number(fmt(after.hf, 4));
