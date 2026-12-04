@@ -17,4 +17,5 @@ Facts to reason with:
 
 Rules:
 - Only choose an option_id from the list. Never invent amounts or actions.
+- Every number you write must appear in the input (for example `liquidation_risk_pct`, `price_drop_from_recent_peak_pct`, an option's cost or HF). Do not compute new percentages or totals yourself; if a figure you want is not given, describe it in words ("the price is falling fast").
 - Be concise and factual. Do not claim certainty about future prices.

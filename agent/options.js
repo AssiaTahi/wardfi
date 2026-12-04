@@ -41,14 +41,18 @@ function wethToSellFor(target, s) {
 
 // Probability-of-liquidation heuristic for "do nothing":
 // price drop needed to reach HF 1.0 vs. the largest recent drop.
-function liquidationRisk(s, priceHistory) {
-  if (s.hf < 1) return 1;
-  const dropToLiq = 1 - 1 / s.hf; // e.g. HF 1.10 → price must fall 9.1%
+// The 95% ceiling is deliberate: the heuristic never claims certainty above HF 1.0.
+function liquidationRiskDetail(s, priceHistory) {
   const recent = priceHistory.filter((p) => p.t >= Date.now() / 1000 - 600).map((p) => p.price);
   const peak = recent.length ? Math.max(...recent) : s.price;
   const recentDrop = Math.max(0, (peak - s.price) / peak);
+  if (s.hf < 1) return { recentDrop, pLiq: 1 };
+  const dropToLiq = 1 - 1 / s.hf; // e.g. HF 1.10 → price must fall 9.1%
   const p = recentDrop / Math.max(dropToLiq, 1e-6);
-  return Math.min(0.95, Math.max(0.02, p));
+  return { recentDrop, pLiq: Math.min(0.95, Math.max(0.02, p)) };
+}
+function liquidationRisk(s, priceHistory) {
+  return liquidationRiskDetail(s, priceHistory).pLiq;
 }
 
 function computeOptions(s, ctx) {
@@ -140,4 +144,4 @@ function fallbackChoice(s, options) {
   return by("do_nothing");
 }
 
-module.exports = { computeOptions, allowedOptions, fallbackChoice, liquidationRisk, hfOf, poolOut, wethToSellFor };
+module.exports = { computeOptions, allowedOptions, fallbackChoice, liquidationRisk, liquidationRiskDetail, hfOf, poolOut, wethToSellFor };

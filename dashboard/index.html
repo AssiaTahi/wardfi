@@ -105,6 +105,7 @@
       <h2>With WardFi 🛡️</h2>
       <div class="hf" id="hfP">—</div>
       <div class="hfl">health factor · <span class="status" id="stP"></span></div>
+      <div class="hfl" id="noteP" style="min-height:17px"></div>
       <div class="bar" id="barP"></div>
       <div class="kv" id="kvP"></div>
     </div>
@@ -204,7 +205,8 @@ function render(d) {
 
   for (const [k, s, liqs, extra] of [["U", u, liqU, []], ["P", p, liqP, [["Rescue budget", budgetTxt], ["Rescues", acted.length]]]]) {
     $("hf" + k).textContent = s.hf == null ? "∞" : s.hf.toFixed(3);
-    $("hf" + k).className = "hf " + hfColor(s.hf);
+    // once liquidated, the number stays red whatever it reads: the duel is lost on that side
+    $("hf" + k).className = "hf " + (liqs.length ? "bad" : hfColor(s.hf));
     const [txt, cls] = status(s.hf, liqs.length);
     $("st" + k).textContent = txt; $("st" + k).className = "status " + cls;
     bar($("bar" + k), s.hf);
@@ -249,7 +251,19 @@ function render(d) {
       last1.hfAfter != null && `HF after: <b>${last1.hfAfter}</b>`,
       last1.targetMissed && `<span class="warn">target 1.40 not reached: ${last1.targetMissed}</span>`,
       last1.hcsSeq && `HCS #${last1.hcsSeq}`, last1.error && `<span class="bad">${last1.error}</span>`].filter(Boolean).join(" · ");
+  } else {
+    // new demo run: clear the previous run's decision instead of leaving it on screen
+    $("who").textContent = "—"; $("dtime").textContent = "";
+    $("reason").innerHTML = `<span class="muted">Waiting for the first decision. The agent acts below HF 1.15.</span>`;
+    $("opts").innerHTML = ""; $("dlinks").innerHTML = "";
   }
+
+  // protected card: if the price kept falling after the last rescue, say so (1.40 then, lower now)
+  const lastRescue = acted.filter((x) => x.hfAfter != null).slice(-1)[0];
+  const drift = lastRescue && p.hf != null && p.hf < lastRescue.hfAfter - 0.02 && lastRescue.price
+    ? `rescued to <b>${Number(lastRescue.hfAfter).toFixed(2)}</b> at ${tm(lastRescue.t)}, then ETH fell another ${(((lastRescue.price - p.price) / lastRescue.price) * 100).toFixed(0)}%`
+    : "";
+  $("noteP").innerHTML = drift;
 
   // activity feed
   const items = [

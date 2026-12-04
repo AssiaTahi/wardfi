@@ -6,7 +6,7 @@ const Anthropic = require("@anthropic-ai/sdk");
 const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 const { z } = require("zod");
 const { ROOT } = require("./config");
-const { fallbackChoice } = require("./options");
+const { fallbackChoice, liquidationRiskDetail } = require("./options");
 
 const SYSTEM = fs.readFileSync(path.join(ROOT, "prompts", "agent_system.md"), "utf8");
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
@@ -25,6 +25,8 @@ function getClient() {
 
 function buildPrompt(s, options, ctx) {
   const recent = (ctx.priceHistory || []).slice(-10).map((p) => p.price);
+  // Figures the model may quote are computed here, so it never has to do its own arithmetic.
+  const { recentDrop, pLiq } = liquidationRiskDetail(s, ctx.priceHistory || []);
   return JSON.stringify(
     {
       position: {
@@ -34,6 +36,8 @@ function buildPrompt(s, options, ctx) {
         oracle_price_usd: s.price,
         price_source: s.priceMode,
         recent_prices_oldest_first: recent,
+        price_drop_from_recent_peak_pct: Number((recentDrop * 100).toFixed(1)),
+        liquidation_risk_pct: Math.round(pLiq * 100),
         pool_depth: { weth: Number(s.pool.weth.toFixed(2)), usdc: Number(s.pool.usdc.toFixed(0)) },
       },
       rescue_budget_usdc: Number(s.budget.toFixed(2)),
