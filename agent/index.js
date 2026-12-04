@@ -80,16 +80,35 @@ async function handle(s) {
   if (!emergency && now - mem.lastActionAt < COOLDOWN_S) return;
 
   // Waiting for the owner (budget exhausted, 1.02 ≤ HF < 1.05)
+  const budgetOut = s.budget < 0.01;
+  if (s.hf >= T.EMERGENCY || !budgetOut) mem.askExpired = false; // situation resolved
   if (mem.pendingAskUntil) {
-    if (s.hf >= T.EMERGENCY || s.budget > 0.01) mem.pendingAskUntil = 0; // resolved
+    if (s.hf >= T.EMERGENCY || !budgetOut) mem.pendingAskUntil = 0; // resolved
     else if (s.hf >= T.CRITICAL && now < mem.pendingAskUntil) return; // keep waiting, keep watching
-    else mem.pendingAskUntil = 0; // HF < 1.02 or timeout → act now
+    else {
+      mem.pendingAskUntil = 0; // HF < 1.02 or timeout → may deleverage now
+      mem.askExpired = true;
+      console.log(s.hf < T.CRITICAL ? "   HF < 1.02 overrides the wait" : "   owner did not answer in time");
+    }
   }
 
+  // Policy (code, not the model, decides which options are allowed — SPEC §3):
+  // budget exhausted and 1.02 ≤ HF < 1.05 → ask the owner first, no sale yet;
+  // HF < 1.02 or the wait expired → sale allowed, asking again is not.
   const { options } = computeOptions(s, mem);
   let opts = options;
-  // While waiting has expired or HF < 1.02, asking again is not an option
-  if (s.hf < T.CRITICAL) opts = opts.filter((o) => o.action !== "ask_owner");
+  if (emergency && budgetOut && s.hf >= T.CRITICAL && !mem.askExpired) opts = opts.filter((o) => o.action !== "deleverage");
+  if (s.hf < T.CRITICAL || mem.askExpired) opts = opts.filter((o) => o.action !== "ask_owner");
+
+  // Nothing affordable or allowed: no LLM call, log only when HF moves
+  if (opts.length === 1) {
+    if (Math.abs(s.hf - (mem.lastQuietHf || 0)) >= 0.02) {
+      mem.lastQuietHf = s.hf;
+      console.log(`   only option: ${opts[0].option_id} (no budget, sale not allowed above HF ${T.EMERGENCY})`);
+      await hcs.log(TOPIC, { type: "decision", t: new Date().toISOString(), hf: Number(fmt(s.hf, 4)), price: s.price, choice: opts[0].option_id, by: "rule", reason: "only allowed option" });
+    }
+    return;
+  }
 
   const d = await decide(s, opts, mem);
   const record = {
