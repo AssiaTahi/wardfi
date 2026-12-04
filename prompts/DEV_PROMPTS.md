@@ -30,3 +30,8 @@ Main instructions given to the coding assistant, in order.
    first — now the code filters the allowed options before the model chooses.
 7. **Dec 4, morning** — "Remove the oracle/pool race at the root: the oracle
    re-centres the demo pool in the same transaction."
+8. **Dec 4, ~10:30** — "Build a dashboard for the demo video: both positions
+   side by side with HF gauges, the oracle mode label (PRIX RÉEL / SCÉNARIO
+   SIMULÉ), penalties vs rescue cost, the agent's latest decision with all
+   options and the chosen one, an activity feed, the HCS audit trail and a
+   'last sign of life' indicator."

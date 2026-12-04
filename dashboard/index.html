@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>WardFi — liquidation guardian on Hedera</title>
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #121821; --panel2: #18202b; --line: #243042;
+    --text: #e6edf3; --muted: #8b98a9; --green: #3fb950; --amber: #d29922;
+    --red: #f85149; --blue: #58a6ff; --violet: #a371f7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 18px 22px 40px; }
+  header { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .logo { font-size: 26px; font-weight: 800; letter-spacing: .3px; }
+  .logo span { color: var(--blue); }
+  .tag { color: var(--muted); font-size: 14px; }
+  .spacer { flex: 1; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--muted); background: var(--panel); }
+  .pill b { color: var(--text); font-weight: 600; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+
+  .price { display: flex; align-items: baseline; gap: 14px; margin: 18px 0 6px; }
+  .price .v { font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .mode { font-weight: 800; font-size: 14px; letter-spacing: .6px; padding: 5px 12px; border-radius: 6px; }
+  .mode.live { background: rgba(63,185,80,.15); color: var(--green); border: 1px solid rgba(63,185,80,.5); }
+  .mode.sim { background: rgba(210,153,34,.15); color: var(--amber); border: 1px solid rgba(210,153,34,.5); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card h2 { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; }
+  .card.protected { border-color: rgba(88,166,255,.55); box-shadow: 0 0 0 1px rgba(88,166,255,.15) inset; }
+  .hf { font-size: 56px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .hfl { color: var(--muted); font-size: 13px; }
+  .status { font-weight: 700; margin-top: 2px; }
+  .bar { position: relative; height: 14px; border-radius: 7px; margin: 14px 0 22px;
+    background: linear-gradient(90deg, #5a1d1d 0%, #5a1d1d 14%, #5c4413 14%, #5c4413 36%, #1f3d26 36%, #1f3d26 100%); }
+  .bar .mark { position: absolute; top: -4px; width: 2px; height: 22px; background: #fff3; }
+  .bar .mark span { position: absolute; top: 24px; left: -14px; width: 30px; text-align: center; font-size: 11px; color: var(--muted); }
+  .bar .needle { position: absolute; top: -6px; width: 6px; height: 26px; border-radius: 3px; background: #fff; box-shadow: 0 0 8px #fff8; transition: left .6s ease; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .kv div:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
+  .bad { color: var(--red); } .good { color: var(--green); } .warn { color: var(--amber); }
+
+  .score { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
+  .score .card { text-align: center; }
+  .score .big { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .score .sub { color: var(--muted); font-size: 13px; }
+
+  .brain { margin-top: 16px; }
+  .brain .head { display: flex; align-items: center; gap: 10px; }
+  .brain .who { font-size: 13px; color: var(--violet); border: 1px solid rgba(163,113,247,.5); border-radius: 6px; padding: 2px 8px; }
+  .reason { font-size: 17px; margin: 10px 0 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  tr.chosen td { background: rgba(88,166,255,.12); font-weight: 700; }
+  tr.chosen td:first-child::before { content: "▶ "; color: var(--blue); }
+
+  .feed { max-height: 330px; overflow: auto; }
+  .ev { display: grid; grid-template-columns: 72px 1fr; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .ev .t { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  footer { margin-top: 22px; color: var(--muted); font-size: 12px; }
+  code { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">Ward<span>Fi</span> 🛡️</div>
+    <div class="tag">AI liquidation guardian · Hedera testnet</div>
+    <div class="spacer"></div>
+    <div class="pill" id="alive"><span class="dot"></span>last sign of life: —</div>
+    <div class="pill">model <b id="model">—</b></div>
+    <div class="pill">agent gas <b id="hbar">—</b></div>
+  </header>
+
+  <div class="price">
+    <div class="muted">ETH / USD oracle</div>
+    <div class="v" id="price">—</div>
+    <div class="mode" id="mode">—</div>
+  </div>
+
+  <div class="grid2">
+    <div class="card" id="cardU">
+      <h2>Without WardFi</h2>
+      <div class="hf" id="hfU">—</div>
+      <div class="hfl">health factor · <span class="status" id="stU"></span></div>
+      <div class="bar" id="barU"></div>
+      <div class="kv" id="kvU"></div>
+    </div>
+    <div class="card protected" id="cardP">
+      <h2>With WardFi 🛡️</h2>
+      <div class="hf" id="hfP">—</div>
+      <div class="hfl">health factor · <span class="status" id="stP"></span></div>
+      <div class="bar" id="barP"></div>
+      <div class="kv" id="kvP"></div>
+    </div>
+  </div>
+
+  <div class="score">
+    <div class="card"><div class="sub">Liquidation penalties — without WardFi</div><div class="big bad" id="penU">$0.00</div></div>
+    <div class="card"><div class="sub">Cost of rescues — with WardFi (fees + slippage)</div><div class="big" id="costP">$0.00</div></div>
+    <div class="card"><div class="sub">Saved by WardFi <span class="muted">(testnet)</span></div><div class="big good" id="saved">$0.00</div></div>
+  </div>
+
+  <div class="card brain">
+    <div class="head"><h2 style="margin:0">Agent decision</h2><span class="who" id="who">—</span><span class="spacer"></span><span class="muted" id="dtime"></span></div>
+    <div class="reason" id="reason"><span class="muted">Waiting for the first decision. The agent acts below HF 1.15.</span></div>
+    <table id="opts"></table>
+    <div class="muted" id="dlinks" style="margin-top:10px"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card"><h2>Activity</h2><div class="feed" id="activity"></div></div>
+    <div class="card"><h2>HCS audit trail <a id="topicLink" target="_blank" style="font-size:12px;text-transform:none"></a></h2><div class="feed" id="hcs"></div></div>
+  </div>
+
+  <footer>
+    Rules enforced on-chain by the Policy Vault: agent can only repay / deleverage this position · no withdrawals · sale only below HF 1.05 · min price = oracle − 7% · fixed pool.
+    <br>Thresholds: alert 1.30 · act 1.15 · emergency 1.05 · deleverage now 1.02 · target 1.40. Demo oracle; in production WardFi reads the lending protocol's own oracle.
+    <div id="addrs" style="margin-top:6px"></div>
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const usd = (x) => "$" + Number(x || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const scan = (kind, id) => `https://hashscan.io/testnet/${kind}/${id}`;
+const tm = (t) => new Date(t).toLocaleTimeString("fr-FR");
+
+const MIN = 0.9, MAX = 1.6;
+const pos = (hf) => Math.max(0, Math.min(100, ((hf - MIN) / (MAX - MIN)) * 100));
+function bar(el, hf) {
+  if (!el.dataset.init) {
+    el.innerHTML = [1.0, 1.05, 1.15, 1.3, 1.4].map((m) => `<div class="mark" style="left:${pos(m)}%"><span>${m.toFixed(2)}</span></div>`).join("") + `<div class="needle"></div>`;
+    el.dataset.init = 1;
+  }
+  el.querySelector(".needle").style.left = `calc(${hf == null ? 100 : pos(hf)}% - 3px)`;
+}
+function status(hf, liquidated) {
+  if (hf == null) return ["no debt", "good"];
+  if (hf < 1.0) return ["LIQUIDATABLE", "bad"];
+  if (liquidated) return ["liquidated", "bad"];
+  if (hf < 1.05) return ["emergency", "bad"];
+  if (hf < 1.15) return ["at risk", "warn"];
+  if (hf < 1.3) return ["watch", "warn"];
+  return ["safe", "good"];
+}
+function hfColor(hf) { return hf == null || hf >= 1.3 ? "good" : hf >= 1.05 ? "warn" : "bad"; }
+
+function render(d) {
+  const p = d.protected, u = d.unprotected;
+  $("price").textContent = usd(p.price);
+  const live = p.priceMode === "PRIX RÉEL";
+  $("mode").textContent = live ? "PRIX RÉEL · live price" : "SCÉNARIO SIMULÉ · simulated";
+  $("mode").className = "mode " + (live ? "live" : "sim");
+
+  const liqU = d.liquidations.filter((e) => e.vault.toLowerCase() === d.contracts.unprotectedVault.toLowerCase());
+  const liqP = d.liquidations.filter((e) => e.vault.toLowerCase() === d.contracts.vault.toLowerCase());
+  const penU = liqU.reduce((a, e) => a + e.penaltyUsd, 0);
+  const penP = liqP.reduce((a, e) => a + e.penaltyUsd, 0);
+  const decisions = (d.agent && d.agent.decisions) || [];
+  const acted = decisions.filter((x) => x.tx);
+  const costP = acted.reduce((a, x) => a + (x.costUsd || 0), 0) + penP;
+
+  for (const [k, s, liqs, extra] of [["U", u, liqU, []], ["P", p, liqP, [["Rescue budget", usd(s0(p.budget)) + " USDC"], ["Rescues", acted.length]]]]) {
+    $("hf" + k).textContent = s.hf == null ? "∞" : s.hf.toFixed(3);
+    $("hf" + k).className = "hf " + hfColor(s.hf);
+    const [txt, cls] = status(s.hf, liqs.length > 0);
+    $("st" + k).textContent = txt; $("st" + k).className = "status " + cls;
+    bar($("bar" + k), s.hf);
+    const rows = [["Collateral", s.collateral.toFixed(4) + " WETH"], ["Debt", usd(s.debt) + " USDC"], ...extra,
+      ["Liquidations", liqs.length ? `<span class="bad">${liqs.length}</span>` : "0"]];
+    $("kv" + k).innerHTML = rows.map(([a, b]) => `<div>${a}</div><div>${b}</div>`).join("");
+  }
+  $("penU").textContent = usd(penU);
+  $("costP").textContent = usd(costP);
+  $("saved").textContent = usd(Math.max(0, penU - costP));
+
+  // heartbeat / liveness
+  const last = Math.max(d.lastHeartbeatTs || 0, (d.agent && d.agent.updatedAt) || 0);
+  const age = last ? Math.round((d.now - last) / 1000) : null;
+  const col = age == null ? "var(--red)" : age < 30 ? "var(--green)" : age < 120 ? "var(--amber)" : "var(--red)";
+  $("alive").innerHTML = `<span class="dot" style="background:${col}"></span>last sign of life: <b>${age == null ? "never" : age + " s ago"}</b>`;
+  $("model").textContent = (d.agent && d.agent.model) || "offline";
+  $("hbar").textContent = d.agent && d.agent.hbar != null ? d.agent.hbar.toFixed(1) + " HBAR" : "—";
+
+  // latest decision
+  const last1 = decisions[decisions.length - 1];
+  if (last1) {
+    $("who").textContent = last1.by === "fallback" ? "deterministic fallback" : last1.by;
+    $("dtime").textContent = tm(last1.t) + ` · HF ${last1.hf} · ${usd(last1.price)}`;
+    $("reason").textContent = last1.reason;
+    $("opts").innerHTML = `<tr><th>Option</th><th>HF after</th><th>Cost</th><th>Expected penalty</th></tr>` +
+      (last1.options || []).map((o) => `<tr class="${o.id === last1.choice ? "chosen" : ""}"><td>${o.id}</td><td>${o.hf_after}</td><td>${usd(o.cost)}</td><td>${o.exp_penalty != null ? usd(o.exp_penalty) : "—"}</td></tr>`).join("");
+    $("dlinks").innerHTML = [last1.tx && `<a target="_blank" href="${scan("transaction", last1.tx)}">transaction ↗</a>`,
+      last1.hfAfter != null && `HF after: <b>${last1.hfAfter}</b>`, last1.hcsSeq && `HCS #${last1.hcsSeq}`, last1.error && `<span class="bad">${last1.error}</span>`].filter(Boolean).join(" · ");
+  }
+
+  // activity feed
+  const items = [
+    ...decisions.map((x) => ({ t: x.t, html: `🧠 <b>${x.choice}</b> at HF ${x.hf}${x.hfAfter != null ? ` → <b class="good">${x.hfAfter}</b>` : ""} ${x.tx ? `<a target="_blank" href="${scan("transaction", x.tx)}">↗</a>` : ""}<br><span class="muted">${x.reason}</span>` })),
+    ...d.liquidations.map((e) => ({ t: e.t, html: `💀 Liquidator hit the <b>${e.target}</b> position — penalty <b class="bad">${usd(e.penaltyUsd)}</b> <a target="_blank" href="${scan("transaction", e.tx)}">↗</a>` })),
+  ].sort((a, b) => (a.t < b.t ? 1 : -1));
+  $("activity").innerHTML = items.length ? items.map((i) => `<div class="ev"><div class="t">${tm(i.t)}</div><div>${i.html}</div></div>`).join("") : `<div class="muted">No activity yet.</div>`;
+
+  // HCS
+  $("topicLink").textContent = d.topic ? `topic ${d.topic} ↗` : "";
+  $("topicLink").href = d.topic ? scan("topic", d.topic) : "#";
+  $("hcs").innerHTML = d.hcs.map((m) => {
+    const b = m.body || {};
+    const what = b.type === "heartbeat" ? `<span class="muted">♥ heartbeat · HF ${b.hf}</span>` : `<b>${b.choice || b.type || "?"}</b> · HF ${b.hf}${b.by ? ` · ${b.by}` : ""}`;
+    return `<div class="ev"><div class="t">#${m.seq}</div><div>${what} <span class="muted">· ${tm(m.ts)}</span></div></div>`;
+  }).join("") || `<div class="muted">No messages yet.</div>`;
+
+  $("addrs").innerHTML = `Contracts: vault <a target="_blank" href="${scan("contract", d.contracts.vault)}">${d.contracts.vault.slice(0, 10)}…</a> · unprotected <a target="_blank" href="${scan("contract", d.contracts.unprotectedVault)}">${d.contracts.unprotectedVault.slice(0, 10)}…</a> · lend <a target="_blank" href="${scan("contract", d.contracts.lend)}">${d.contracts.lend.slice(0, 10)}…</a> · pool <a target="_blank" href="${scan("contract", d.contracts.pool)}">${d.contracts.pool.slice(0, 10)}…</a> · oracle <a target="_blank" href="${scan("contract", d.contracts.oracle)}">${d.contracts.oracle.slice(0, 10)}…</a>`;
+}
+function s0(x) { return x || 0; }
+
+async function tick() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    const d = await r.json();
+    if (!d.error) render(d);
+  } catch (e) {}
+  setTimeout(tick, 3000);
+}
+tick();
+</script>
+</body>
+</html>

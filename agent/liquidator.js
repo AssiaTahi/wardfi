@@ -1,7 +1,16 @@
 // Competing liquidator bot for the duel: liquidates any watched position below HF 1.0.
 // Usage: node agent/liquidator.js
-const { deployments, wallet, contracts, ethers } = require("./config");
+const fs = require("fs");
+const path = require("path");
+const { ROOT, deployments, wallet, contracts, ethers } = require("./config");
 const { notify } = require("./notify");
+
+const STATE_FILE = path.join(ROOT, "state", "liquidator.json");
+const events = [];
+function persist() {
+  fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
+  fs.writeFileSync(STATE_FILE, JSON.stringify({ updatedAt: Date.now(), totalPenaltyUsd: totalProfitUsd, events }, null, 2));
+}
 
 const TICK_MS = Number(process.env.LIQUIDATOR_TICK_MS || 4000);
 const liq = wallet("LIQUIDATOR_PRIVATE_KEY");
@@ -24,6 +33,8 @@ async function tick() {
       const ev = rc.logs.map((l) => { try { return c.lend.interface.parseLog(l); } catch { return null; } }).find((e) => e && e.name === "Liquidated");
       const penalty = ev ? Number(ethers.formatEther(ev.args.penaltyUsd18)) : 0;
       totalProfitUsd += penalty;
+      events.push({ t: new Date().toISOString(), target: label, vault: addr, repaidUsdc: Number(ethers.formatUnits(repay, 6)), penaltyUsd: penalty, tx: rc.hash });
+      persist();
       await notify(`💀 Liquidator hit the ${label} position: repaid ${ethers.formatUnits(repay, 6)} USDC, penalty taken ${penalty.toFixed(2)} USD (testnet). https://hashscan.io/testnet/transaction/${rc.hash}`);
     } catch (e) {
       console.log(`liquidation of ${label} failed:`, e.shortMessage || e.message);
@@ -33,6 +44,7 @@ async function tick() {
 
 (async () => {
   console.log(`Liquidator ${liq.address} watching ${targets.length} positions`);
+  persist();
   for (;;) {
     try { await tick(); } catch (e) { console.log("tick error:", e.shortMessage || e.message); }
     await new Promise((r) => setTimeout(r, TICK_MS));
