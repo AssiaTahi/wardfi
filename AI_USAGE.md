@@ -12,13 +12,9 @@ ETHGlobal asks projects to say where and how AI tools were used. This page does 
 
 ## Timeline: what happened before the start
 
-- **Dec 2 (before the official start), idea brainstorming only.** In conversation with Claude Code
-  and Claude (claude.ai), I chose the idea and its main parameters: the health-factor thresholds,
-  what the Policy Vault may allow the agent to do, the anti-sandwich rules, and the rescue-budget
-  logic. No code, no repository, no file and no visual design was created that day.
-- **Dec 3, from 18:00 CET (official start).** The first file was created at 18:01 and the written
-  specification [docs/SPEC.md](docs/SPEC.md) at 18:49. All code was written after that, as the commit
-  history shows (first commit 19:02).
+- Before the official start, I brainstormed the idea and its main parameters in chat. No code,
+  files or designs were created before Dec 3, 18:00 CET: first file 18:01, first commit 19:02.
+  The written specification ([docs/SPEC.md](docs/SPEC.md)) was created at 18:49.
 - Nothing comes from my earlier liquidation bot except the idea, the experience and the market study
   quoted at the top of the README. No code was copied from it.
 
