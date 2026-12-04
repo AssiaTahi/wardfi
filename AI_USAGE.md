@@ -1,28 +1,60 @@
 # AI usage
 
-This project was built with the help of an AI coding assistant
-(**Claude Code**, model Claude Opus 5.5, by Anthropic).
+ETHGlobal asks projects to say where and how AI tools were used. This page does that file by file.
 
-## How AI was used
+## Tools
 
-- **Design discussion**: the idea and design choices (thresholds, Policy Vault
-  limits, anti-sandwich rules, budget logic) were discussed on Dec 2 with the
-  assistant and with a second AI reviewer. All code and documents in this
-  repository were created **after the official start** (Dec 3, 18:00 CET).
-- **Code generation**: the assistant wrote most of the contracts, the agent and
-  the tests, step by step, from the specification in [docs/SPEC.md](docs/SPEC.md).
-- **Human role**: I chose the project, made every design decision, reviewed
-  and ran each step, created the accounts, handled all private keys myself
-  (never shared with the AI), and recorded the demo video with my own voice.
+| Tool | Used for |
+|---|---|
+| **Claude Code** (Anthropic; model Claude Opus 5.5) | Coding assistant in my terminal. It wrote the code and docs in this repository, step by step, from my instructions, and ran the commands I approved. |
+| **Claude on claude.ai** (Anthropic) | Second reviewer. I pasted its reviews of the design, the README and the dashboard into Claude Code, and decided which points to apply. Examples: renaming "liquidation risk %" to "risk score" (it is a heuristic, not a probability), and adding this file-by-file table. |
+| **Claude API** (claude-opus-5-5 for the demo, claude-haiku-5-5 in development) | Inside the product, at runtime: the agent asks Claude to choose one of the rescue options computed by code and to explain why. See [AI inside the product](#ai-inside-the-product). |
+
+## Timeline: what happened before the start
+
+- **Dec 2 (before the official start), idea brainstorming only.** In conversation with Claude Code
+  and Claude (claude.ai), I chose the idea and its main parameters: the health-factor thresholds,
+  what the Policy Vault may allow the agent to do, the anti-sandwich rules, and the rescue-budget
+  logic. No code, no repository, no file and no visual design was created that day.
+- **Dec 3, from 18:00 CET (official start).** The first file was created at 18:01 and the written
+  specification [docs/SPEC.md](docs/SPEC.md) at 18:49. All code was written after that, as the commit
+  history shows (first commit 19:02).
+- Nothing comes from my earlier liquidation bot except the idea, the experience and the market study
+  quoted at the top of the README. No code was copied from it.
+
+## File by file
+
+"Claude Code" in the second column means Claude Code wrote the file's content. I did not write code by
+hand. My part was to direct, decide, review, run and test.
+
+| Files | Written by | My part |
+|---|---|---|
+| [docs/SPEC.md](docs/SPEC.md) | Claude Code, from the design I chose | Every design decision in it: thresholds, limits, budget logic, what the agent may do |
+| [contracts/](contracts/): `PolicyVault`, `MiniLend`, `DemoPool`, `DemoOracle`, `MockERC20`, `Ping` | Claude Code | Rules to enforce, reviewed the behaviour, deployed and tested on Hedera testnet |
+| [agent/](agent/): monitoring loop, options, policy, Claude call, fallback, HCS, notifications, liquidator, feeder | Claude Code | Decision rules and thresholds, Discord alerts instead of Telegram, ran every demo and reported what looked wrong |
+| [prompts/agent_system.md](prompts/agent_system.md): the agent's system prompt | Claude Code | Reviewed it; asked for the rule "the model may only quote figures computed by code" |
+| [test/](test/): 33 tests | Claude Code | Asked for the stolen-key and duel cases; ran them |
+| [docs/index.html](docs/index.html), [dashboard/server.js](dashboard/server.js): dashboard | Claude Code | Watched it during demos and asked for fixes (flicker, colours, labels); enabled the public version on GitHub Pages |
+| [scripts/](scripts/): deploy, reset, keys, HCS topic, ERC-8004 registration, stolen-key demo | Claude Code | Created the Hedera accounts, held the keys, approved and ran each on-chain step |
+| [.github/workflows/tests.yml](.github/workflows/tests.yml) | Claude Code | Committed it on github.com (my token cannot push workflow files) |
+| [agent-card/](agent-card/): ERC-8004 card and logo | Claude Code | Registered the agent (#244) from my owner account |
+| README.md, this file, [docs/stolen-key-demo.md](docs/stolen-key-demo.md) | Claude Code | Reviewed the content, with the help of Claude on claude.ai |
+| Demo video (recorded Dec 5) | **Me** | My own voice and screen recording; Claude Code helps with the script and the English subtitles |
+
+**Handled only by me, never by an AI:** all private keys and API keys (kept in a local `.env` that
+is never committed and never shown to the assistant), the Hedera testnet account, the Anthropic API
+key, the Discord webhook, the GitHub repository settings, and the choice of which partner prizes to
+apply for.
 
 ## AI inside the product
 
-WardFi's agent calls the Anthropic API (Claude) at runtime to **choose and
-explain** a rescue action among options computed by deterministic code.
-The prompt is in [prompts/](prompts/). If the model fails or times out, a
-deterministic fallback rule decides.
+WardFi's agent calls the Anthropic API (Claude) at runtime to **choose and explain** a rescue action
+among options computed by deterministic code. It never invents amounts: a policy layer in code
+removes the options the owner's rules forbid, and the PolicyVault contract re-checks everything on
+chain. If the model fails or times out, a deterministic fallback rule decides; below HF 1.02 the rule
+acts without calling the model. The prompt is in [prompts/agent_system.md](prompts/agent_system.md).
 
 ## Prompts and specs
 
-- Specification given to the assistant: [docs/SPEC.md](docs/SPEC.md)
+- Specification given to Claude Code: [docs/SPEC.md](docs/SPEC.md)
 - Main prompts used during development: [prompts/DEV_PROMPTS.md](prompts/DEV_PROMPTS.md)

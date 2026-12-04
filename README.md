@@ -4,8 +4,13 @@
 
 **An AI guardian that keeps a DeFi loan from being liquidated — on Hedera.**
 
-> $6.64M of liquidation penalties were paid on Base in 30 days.
+> Borrowers paid **$7.27M** in liquidation bonuses on Morpho on Base alone, in 30 days.
 > I built the bot that liquidates. Then I built the agent that protects.
+
+<sub>Source: my own read-only study for an earlier liquidation bot (on Base, where that bot ran):
+13,612 Morpho Blue liquidations on Base from Oct 19 to Nov 18, 2026, read from on-chain logs through
+an archive RPC; bonus = repaid × (LIF − 1) at the oracle price of the block; bad-debt cases excluded.
+Liquidation penalties are the same problem on every chain with lending markets, Hedera included.</sub>
 
 WardFi watches a lending position's health factor (HF). When it gets risky, deterministic code
 computes and simulates every rescue option, **Claude chooses one and explains why**, and the
@@ -14,7 +19,7 @@ agent can do, **even if its key is stolen**. Every decision is written to a **He
 Service (HCS)** audit trail.
 
 ![WardFi duel on Hedera testnet: the unprotected loan paid $33.04 in liquidation penalties, the WardFi loan paid $0](docs/img/duel-result.png)
-*Live duel on Hedera testnet (Dec 4): same loan, same crash, same liquidator. Claude Opus chose to repay from the owner's rescue budget (HF 1.14 → 1.40); the unprotected twin was liquidated.*
+*Run 3 below (Dec 4, 17:49 CET, Claude Opus): same loan, same crash, same liquidator. The agent repaid from the owner's rescue budget (HF 1.14 → 1.40); the unprotected twin was liquidated once ($33.04).*
 
 Built for ETHGlobal **Agentic Markets** (Dec 2026) — Hedera *Smartest DeFi Agent* track.
 
@@ -43,13 +48,16 @@ bring the health factor back up before it falls below 1.0, and an independent li
 (its own Hedera account and key, [agent/liquidator.js](agent/liquidator.js)) watches both positions
 and liquidates the moment it can, for the 8% penalty. Neither knows what the other will do.
 
-| | Without WardFi | With WardFi |
-|---|---|---|
-| Liquidations | 2 | **0** |
-| Liquidation penalties | **$49.53** | **$0** |
-| Rescue cost (fees + slippage) | — | $0 (repaid from budget) / $6.44 (collateral sale, no-budget run) |
+Each run starts from fresh positions (`scripts/reset-demo.js`). Penalties depend on how deep the
+crash goes, so they differ between runs; the WardFi side was never liquidated.
 
-On-chain evidence:
+| Run (Hedera testnet, Dec 4, CET) | Decisions by | Without WardFi | With WardFi |
+|---|---|---|---|
+| 1 · 10:23 · no rescue budget | Claude Haiku | liquidated, **$49.44** penalties | 0 liquidations · sold collateral 1.01 → 1.40, cost **$6.44** |
+| 2 · 10:31 · with budget | Claude Haiku | liquidated 2×, **$49.53** penalties | 0 liquidations · repaid from budget, **$0** loss |
+| 3 · 17:49 · with budget (screenshot above) | Claude Opus | liquidated 1×, **$33.04** penalties | 0 liquidations · repaid from budget, **$0** loss |
+
+On-chain evidence (runs 1–2):
 
 - Agent repays from its rescue budget, HF 1.14 → 1.40:
   [tx](https://hashscan.io/testnet/transaction/0xa8c66a61018b083337b220cb37750b47dbcc7d12dcbc08c6d6ae00f7abe14542)
@@ -106,6 +114,7 @@ flowchart LR
 | Liquidator bot / oracle feeder | [agent/liquidator.js](agent/liquidator.js), [agent/feeder.js](agent/feeder.js) |
 | Dashboard (one page: local mode via [dashboard/server.js](dashboard/server.js), public mode on GitHub Pages) | [docs/index.html](docs/index.html) |
 | ERC-8004 agent card and registration | [agent-card/](agent-card/), [scripts/register-erc8004.js](scripts/register-erc8004.js) |
+| Smoke-test contract (first deployment check on Hedera, not part of the demo) | [contracts/Ping.sol](contracts/Ping.sol) |
 
 ### Decision process
 
@@ -119,7 +128,7 @@ flowchart LR
    - `repay` — from the owner's pre-approved rescue budget, up to what reaches the target.
      Repaying is **not a loss**: it only ties up capital set aside for this.
    - `deleverage_XXX` — sell collateral in the pool to reach target XXX. Cost = fee + slippage
-     vs the oracle. If the pool is too shallow, a lower target (1.30, 1.20, 1.10) is proposed.
+     vs the oracle. If the pool is too shallow, a lower target (1.30, 1.20, 1.10, 1.05) is proposed.
    - `ask_owner` — budget exhausted, 1.02 ≤ HF < 1.05: ask for a top-up and wait (monitoring
      continues; HF < 1.02 overrides the wait).
 3. **Code decides which options are allowed** (policy), e.g. no sale above HF 1.05, and no sale
@@ -180,11 +189,13 @@ npx hardhat run scripts/deploy.js --network hedera # funds the role accounts wit
 node scripts/create-topic.js                       # HCS audit topic
 node scripts/register-erc8004.js                   # ERC-8004 identity (official registry on Hedera testnet)
 
-# demo — four terminals
+# demo — four long-running processes, one terminal each
 node dashboard/server.js                           # http://localhost:8787
 node agent/liquidator.js
 node agent/index.js
 node agent/feeder.js crash                         # or: live (real ETH price)
+
+# then, once
 node scripts/stolen-key-demo.js                    # attacks with the agent key, all refused on-chain
 
 # replay with fresh positions

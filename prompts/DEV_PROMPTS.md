@@ -53,3 +53,19 @@ Main instructions given to the coding assistant, in order.
     target; (b) the liquidator beat the agent after an artificial −13% gap in the
     crash script — fixed the script (precomputed path) and added a critical fast
     path (rule acts at once below HF 1.02) and 3 s polling below HF 1.15.
+14. **Dec 4, ~15:30** — "Add a GitHub Actions workflow that runs the 33 local
+    tests on every push, with no keys, no testnet and no LLM call."
+15. **Dec 4, ~19:00** — From the claude.ai review of the dashboard screenshots:
+    "The model must only quote figures computed by code. Keep the liquidated side
+    red. Explain why the protected HF is below 1.40 after a rescue. Clear the
+    previous run's decision after a reset."
+16. **Dec 4, ~19:30** — From the same review: "Call it a risk score, not a
+    probability, everywhere: code, prompt, dashboard, README."
+17. **Dec 4, ~21:00** — "ETHGlobal finalists need a live demo link. Publish a
+    public, read-only dashboard on GitHub Pages that reads Hedera directly (no
+    backend, no keys)." Added during the work: trust only HCS messages paid by
+    the operator account (the topic has no submit key) and escape all HCS text.
+18. **Dec 4, ~22:00** — From the claude.ai review of the repository: "Say exactly
+    what happened before the start, attribute AI use file by file, give the
+    source of the $7.27M figure, and do not mix the numbers of different demo
+    runs."
