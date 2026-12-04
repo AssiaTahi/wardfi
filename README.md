@@ -1,5 +1,7 @@
 # WardFi 🛡️
 
+[![tests](https://github.com/AssiaTahi/wardfi/actions/workflows/tests.yml/badge.svg)](https://github.com/AssiaTahi/wardfi/actions/workflows/tests.yml)
+
 **An AI guardian that keeps a DeFi loan from being liquidated — on Hedera.**
 
 > $6.64M of liquidation penalties were paid on Base in 30 days.
@@ -134,7 +136,8 @@ cannot hurt the owner:
   max slippage = liquidation penalty − 1% (7%), pool fee included.
 - Owner pause stops the agent.
 
-Tested in [test/wardfi.test.js](test/wardfi.test.js) (18 tests), including:
+Tested in [test/wardfi.test.js](test/wardfi.test.js) (18 contract tests) and
+[test/agent.test.js](test/agent.test.js) (15 agent-logic tests) — 33 in total, run on every push. Including:
 *"stolen agent key cannot withdraw budget, collateral, borrow, or change settings"*,
 *"cannot force a loss-making sale while the position is safe"*,
 *"repay is refused if the price recovered since the agent read it"*,
@@ -159,7 +162,7 @@ Requirements: Node 20+, a Hedera testnet account (ECDSA) with test HBAR, an Anth
 npm install
 cp .env.example .env        # fill OWNER_PRIVATE_KEY, HEDERA_ACCOUNT_ID, ANTHROPIC_API_KEY
 npx hardhat compile
-npx hardhat test            # 18 tests
+npx hardhat test            # 33 tests (contracts + agent logic), no keys needed
 
 node scripts/gen-keys.js                           # separate keys for agent / liquidator / feeder
 npx hardhat run scripts/deploy.js --network hedera # funds the role accounts with HBAR, deploys all
