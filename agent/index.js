@@ -125,6 +125,8 @@ async function handle(s) {
     choice: d.choice.option_id,
     reason: d.reason,
     by: d.by,
+    ms: d.ms,
+    tokens: d.usage ? { in: d.usage.input_tokens, out: d.usage.output_tokens } : undefined,
   };
   console.log(`🧠 ${d.by}: ${d.choice.option_id} — ${d.reason}`);
 
