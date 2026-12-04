@@ -37,6 +37,11 @@ Built for ETHGlobal **Agentic Markets** (Dec 2026) — Hedera *Smartest DeFi Age
 The demo runs a **duel**: two identical positions (1 WETH collateral, HF 1.5), the same price
 crash, the same liquidator bot. One is guarded by WardFi, the other is not.
 
+It is a race between **two competing agents** on the same chain: the WardFi guardian tries to
+bring the health factor back up before it falls below 1.0, and an independent liquidator bot
+(its own Hedera account and key, [agent/liquidator.js](agent/liquidator.js)) watches both positions
+and liquidates the moment it can, for the 8% penalty. Neither knows what the other will do.
+
 | | Without WardFi | With WardFi |
 |---|---|---|
 | Liquidations | 2 | **0** |
