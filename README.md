@@ -15,6 +15,18 @@ Built for ETHGlobal **Agentic Markets** (Dec 2026) — Hedera *Smartest DeFi Age
 
 ---
 
+## For judges — 1 minute
+
+| | |
+|---|---|
+| 🎥 Demo video | *(link added at submission)* |
+| 🧾 HCS audit trail (every decision + heartbeat) | [topic 0.0.11717279 on HashScan](https://hashscan.io/testnet/topic/0.0.11717279) |
+| 🔐 Stolen agent key: 7 attacks refused on-chain | [docs/stolen-key-demo.md](docs/stolen-key-demo.md) |
+| 🪪 ERC-8004 identity | agent **#244** in the official registry on Hedera testnet — [registration tx](https://hashscan.io/testnet/transaction/0xa4977906e4af9f62849c97c8f3052d7b1341d6b17908eb2b68baf2bef2b7bd88) |
+| ▶️ Replay the duel | `npx hardhat run scripts/reset-demo.js --network hedera` then `node agent/feeder.js crash` (agent, liquidator and dashboard running — see [Run it](#run-it)) |
+
+---
+
 ## Proof it works (Hedera testnet)
 
 The demo runs a **duel**: two identical positions (1 WETH collateral, HF 1.5), the same price
@@ -194,6 +206,26 @@ Useful env: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`; the demo uses `claude
 - x402 pay-per-rescue; ERC-8004 reputation feedback after each rescue; HCS-14 identity.
 - **WardFi Policy Vault** as a general pattern: AI agents acting on-chain, only within limits
   the owner set and the contract enforces.
+
+## What is new vs. reused
+
+**Written during the hackathon (Dec 3–6, 2026), from scratch:**
+- All contracts in [contracts/](contracts/): `PolicyVault`, `MiniLend`, `DemoPool`, `DemoOracle`, `MockERC20`, `Ping`.
+- The agent ([agent/](agent/)): monitoring loop, option computation and simulation, decision policy,
+  Claude integration, fallback rule, HCS logging, notifications, liquidator bot, oracle feeder.
+- The dashboard ([dashboard/](dashboard/)), all scripts ([scripts/](scripts/)), the tests ([test/](test/)),
+  the agent card ([agent-card/](agent-card/)), and all documentation.
+- Nothing was copied from my earlier liquidation bot; only the idea and the experience come from it.
+
+**Reused (third-party, not written by me):**
+- [OpenZeppelin Contracts 5](https://github.com/OpenZeppelin/openzeppelin-contracts) — ERC-20, Ownable, SafeERC20.
+- [Hardhat](https://hardhat.org/) and [ethers.js](https://docs.ethers.org/) — build, test, deploy.
+- [Anthropic SDK](https://github.com/anthropics/anthropic-sdk-typescript) and Claude models — decisions at runtime.
+- [Hedera SDK](https://github.com/hiero-ledger/hiero-sdk-js) — HCS topic and messages.
+- The **official ERC-8004 Identity Registry** already deployed on Hedera testnet
+  (`0x8004A818…BD9e`, [erc-8004-contracts](https://github.com/erc-8004/erc-8004-contracts)) — we only call it.
+- Public price API (Coinbase spot) for the live ETH price; Hedera mirror node for reads.
+- AI assistance during development: see [AI_USAGE.md](AI_USAGE.md).
 
 ## AI usage
 
