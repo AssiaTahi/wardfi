@@ -24,6 +24,7 @@ Built for ETHGlobal **Agentic Markets** (Dec 2026) — Hedera *Smartest DeFi Age
 
 | | |
 |---|---|
+| 🌐 **Live dashboard** | **[assiatahi.github.io/wardfi](https://assiatahi.github.io/wardfi/)** — public, read-only, rebuilt in your browser from Hedera testnet data only (positions via JSON-RPC, decisions from HCS, liquidations from the mirror node). Shows the latest demo run. |
 | 🎥 Demo video | *(link added at submission)* |
 | 🧾 HCS audit trail (every decision + heartbeat) | [topic 0.0.11717279 on HashScan](https://hashscan.io/testnet/topic/0.0.11717279) |
 | 🔐 Stolen agent key: 7 attacks refused on-chain | [docs/stolen-key-demo.md](docs/stolen-key-demo.md) |
@@ -103,7 +104,7 @@ flowchart LR
 | Claude decision with structured output and fallback | [agent/brain.js](agent/brain.js), prompt [prompts/agent_system.md](prompts/agent_system.md) |
 | HCS audit trail | [agent/hcs.js](agent/hcs.js) |
 | Liquidator bot / oracle feeder | [agent/liquidator.js](agent/liquidator.js), [agent/feeder.js](agent/feeder.js) |
-| Dashboard | [dashboard/](dashboard/) |
+| Dashboard (one page: local mode via [dashboard/server.js](dashboard/server.js), public mode on GitHub Pages) | [docs/index.html](docs/index.html) |
 | ERC-8004 agent card and registration | [agent-card/](agent-card/), [scripts/register-erc8004.js](scripts/register-erc8004.js) |
 
 ### Decision process
@@ -202,7 +203,12 @@ Useful env: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`; the demo uses `claude
   (standing in for arbitrageurs, which a testnet does not have).
 - **If the agent is down, the position is not protected.** The dashboard shows the "last sign of
   life" (HCS heartbeat); an external watchdog is listed below.
-- The liquidation-risk estimate for "do nothing" is a simple heuristic, not a price model.
+- The risk score for "do nothing" is a simple heuristic, not a price model.
+- **The HCS topic has no submit key**, so anyone can post to it. The public dashboard only trusts
+  messages paid by the WardFi operator account (0.0.11666602) and escapes all message text. A
+  production topic would set a submit key.
+- The public dashboard shows the **latest demo run**; the agent runs on the builder's machine
+  during demos, so between demos it reads "agent offline".
 - **A single price gap from "healthy" to "below 1.0"** (e.g. −13% in one oracle update) cannot be
   defended by any guardian that reacts after the update: guardian and liquidator then race for the
   same block. WardFi narrows the window (3 s polling below HF 1.15, and below HF 1.02 it acts on the
@@ -226,7 +232,7 @@ Useful env: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`; the demo uses `claude
 - All contracts in [contracts/](contracts/): `PolicyVault`, `MiniLend`, `DemoPool`, `DemoOracle`, `MockERC20`, `Ping`.
 - The agent ([agent/](agent/)): monitoring loop, option computation and simulation, decision policy,
   Claude integration, fallback rule, HCS logging, notifications, liquidator bot, oracle feeder.
-- The dashboard ([dashboard/](dashboard/)), all scripts ([scripts/](scripts/)), the tests ([test/](test/)),
+- The dashboard ([docs/index.html](docs/index.html), [dashboard/server.js](dashboard/server.js)), all scripts ([scripts/](scripts/)), the tests ([test/](test/)),
   the agent card ([agent-card/](agent-card/)), and all documentation.
 - Nothing was copied from my earlier liquidation bot; only the idea and the experience come from it.
 
