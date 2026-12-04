@@ -117,6 +117,18 @@ function computeOptions(s, ctx) {
   return { options, pLiq, emergency };
 }
 
+// Policy (code, not the model, decides which options are allowed — SPEC §3):
+// budget exhausted and 1.02 ≤ HF < 1.05 → ask the owner first, no sale yet;
+// HF < 1.02 or the owner's wait expired → sale allowed, asking again is not.
+function allowedOptions(s, options, mem = {}) {
+  const budgetOut = s.budget < 0.01;
+  const emergency = s.hf < T.EMERGENCY;
+  let opts = options;
+  if (emergency && budgetOut && s.hf >= T.CRITICAL && !mem.askExpired) opts = opts.filter((o) => o.action !== "deleverage");
+  if (s.hf < T.CRITICAL || mem.askExpired) opts = opts.filter((o) => o.action !== "ask_owner");
+  return opts;
+}
+
 // Deterministic fallback when the LLM is unavailable or answers out of bounds.
 function fallbackChoice(s, options) {
   const by = (pfx) => options.find((o) => o.option_id.startsWith(pfx));
@@ -128,4 +140,4 @@ function fallbackChoice(s, options) {
   return by("do_nothing");
 }
 
-module.exports = { computeOptions, fallbackChoice, hfOf, poolOut, wethToSellFor };
+module.exports = { computeOptions, allowedOptions, fallbackChoice, liquidationRisk, hfOf, poolOut, wethToSellFor };

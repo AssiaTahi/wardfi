@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const { ROOT, deployments, provider, wallet, contracts, T, ethers } = require("./config");
 const { readState } = require("./state");
-const { computeOptions, fallbackChoice } = require("./options");
+const { computeOptions, allowedOptions, fallbackChoice } = require("./options");
 const { decide, MODEL } = require("./brain");
 const { notify } = require("./notify");
 const hcs = require("./hcs");
@@ -101,9 +101,7 @@ async function handle(s) {
   // budget exhausted and 1.02 ≤ HF < 1.05 → ask the owner first, no sale yet;
   // HF < 1.02 or the wait expired → sale allowed, asking again is not.
   const { options } = computeOptions(s, mem);
-  let opts = options;
-  if (emergency && budgetOut && s.hf >= T.CRITICAL && !mem.askExpired) opts = opts.filter((o) => o.action !== "deleverage");
-  if (s.hf < T.CRITICAL || mem.askExpired) opts = opts.filter((o) => o.action !== "ask_owner");
+  const opts = allowedOptions(s, options, mem);
 
   // Nothing affordable or allowed: no LLM call, log only when HF moves
   if (opts.length === 1) {
