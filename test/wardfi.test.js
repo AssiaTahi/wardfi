@@ -1,6 +1,7 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture } = require("@nomicfoundation/hardhat-toolbox/network-helpers");
+const { deployUniswapV2 } = require("../scripts/lib/uniswap-v2");
 
 const E = (n) => ethers.parseEther(String(n)); // WETH, 18 dec
 const U = (n) => ethers.parseUnits(String(n), 6); // USDC, 6 dec
@@ -18,7 +19,9 @@ async function deploy() {
   const lend = await (await ethers.getContractFactory("MiniLend")).deploy(weth, usdc, oracle);
   await usdc.mint(lend, U(1_000_000));
 
-  const pool = await (await ethers.getContractFactory("DemoPool")).deploy(weth, usdc, oracle, feeder.address);
+  // Real Uniswap V2 pair (Uniswap's published bytecode) + demo keeper that re-centres it
+  const { pair } = await deployUniswapV2(owner, await weth.getAddress(), await usdc.getAddress());
+  const pool = await (await ethers.getContractFactory("V2PoolKeeper")).deploy(pair, weth, usdc, oracle, feeder.address);
   await usdc.setMinter(pool, true);
   await weth.setMinter(pool, true);
   await pool.connect(feeder).setDepth(E(60)); // 60 WETH / 180k USDC: ~200x a $900 sale
@@ -28,7 +31,7 @@ async function deploy() {
   const Vault = await ethers.getContractFactory("PolicyVault");
 
   // Protected position: 1 WETH collateral, 1600 USDC debt (HF 1.5 at $3000), 500 USDC budget
-  const vault = await Vault.deploy(owner.address, lend, pool);
+  const vault = await Vault.deploy(owner.address, lend, pair);
   await vault.setAgent(agent.address);
   await weth.mint(owner, E(1));
   await weth.approve(vault, E(1));
@@ -39,7 +42,7 @@ async function deploy() {
   await vault.fundBudget(U(500));
 
   // Unprotected twin position (no agent) for the duel
-  const naked = await Vault.deploy(owner2.address, lend, pool);
+  const naked = await Vault.deploy(owner2.address, lend, pair);
   await weth.mint(owner2, E(1));
   await weth.connect(owner2).approve(naked, E(1));
   await naked.connect(owner2).depositCollateral(E(1));
@@ -51,7 +54,7 @@ async function deploy() {
 
   const setPrice = (usd) => oracle.connect(feeder).setPrice(P(usd), 1); // pool synced in the same tx
 
-  return { owner, agent, liquidator, attacker, feeder, owner2, usdc, weth, oracle, lend, pool, vault, naked, setPrice };
+  return { owner, agent, liquidator, attacker, feeder, owner2, usdc, weth, oracle, lend, pool, pair, vault, naked, setPrice };
 }
 
 describe("WardFi", function () {
@@ -111,6 +114,13 @@ describe("WardFi", function () {
       await setPrice(2030); // HF ~1.015 (< 1.02 → deleverage now)
       await expect(vault.connect(agent).rescueDeleverage(E(0.47))).to.emit(vault, "RescueDeleverage");
       expect(hf(await vault.healthFactor())).to.be.within(1.3, 1.42);
+    });
+
+    it("the sale is a real Uniswap V2 swap on the fixed pair", async function () {
+      const { vault, agent, pair, setPrice } = await loadFixture(deploy);
+      await vault.withdrawBudget(U(500));
+      await setPrice(2030);
+      await expect(vault.connect(agent).rescueDeleverage(E(0.47))).to.emit(pair, "Swap");
     });
 
     it("refuses to oversell past the target", async function () {

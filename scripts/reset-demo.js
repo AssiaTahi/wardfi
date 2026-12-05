@@ -27,7 +27,7 @@ async function main() {
   const usdc = await at("MockERC20", dep.contracts.usdc);
   const weth = await at("MockERC20", dep.contracts.weth);
   const oracle = await at("DemoOracle", dep.contracts.oracle);
-  const pool = await at("DemoPool", dep.contracts.pool);
+  const pool = await at("V2PoolKeeper", dep.contracts.poolKeeper); // keeper of the Uniswap V2 pair
 
   const budgetPct = Number(process.env.BUDGET_PCT ?? 30) / 100;
   const depth = Number(process.env.POOL_DEPTH ?? 60);
@@ -41,7 +41,7 @@ async function main() {
 
   const Vault = await ethers.getContractFactory("PolicyVault");
   const mk = async () => {
-    const v = await Vault.deploy(owner.address, dep.contracts.lend, dep.contracts.pool);
+    const v = await Vault.deploy(owner.address, dep.contracts.lend, dep.contracts.pool); // pool = Uniswap V2 pair
     await v.waitForDeployment();
     return v;
   };

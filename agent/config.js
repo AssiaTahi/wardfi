@@ -33,7 +33,7 @@ function contracts(runner = provider) {
     weth: new ethers.Contract(c.weth, abi("MockERC20"), runner),
     oracle: new ethers.Contract(c.oracle, abi("DemoOracle"), runner),
     lend: new ethers.Contract(c.lend, abi("MiniLend"), runner),
-    pool: new ethers.Contract(c.pool, abi("DemoPool"), runner),
+    pool: new ethers.Contract(c.poolKeeper, abi("V2PoolKeeper"), runner), // reserves of the Uniswap V2 pair
     vault: new ethers.Contract(c.vault, abi("PolicyVault"), runner),
     unprotectedVault: new ethers.Contract(c.unprotectedVault, abi("PolicyVault"), runner),
   };

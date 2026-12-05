@@ -5,6 +5,7 @@ const hre = require("hardhat");
 const fs = require("fs");
 const path = require("path");
 const { ethers } = hre;
+const { deployUniswapV2 } = require("./lib/uniswap-v2");
 
 const E = (n) => ethers.parseEther(String(n));
 const U = (n) => ethers.parseUnits(Number(n).toFixed(6), 6);
@@ -55,17 +56,20 @@ async function main() {
   const weth = await deployC("MockERC20", "Test WETH", "tWETH", 18);
   const oracle = await deployC("DemoOracle", feeder.address, price8);
   const lend = await deployC("MiniLend", await weth.getAddress(), await usdc.getAddress(), await oracle.getAddress());
+  const { factory, pair } = await deployUniswapV2(owner, await weth.getAddress(), await usdc.getAddress(), { gasLimit: 6_000_000 });
+  console.log(`  ✓ UniswapV2Factory at ${await factory.getAddress()}
+  ✓ UniswapV2Pair tWETH/tUSDC at ${await pair.getAddress()}`);
   const pool = await deployC(
-    "DemoPool", await weth.getAddress(), await usdc.getAddress(), await oracle.getAddress(), feeder.address
+    "V2PoolKeeper", await pair.getAddress(), await weth.getAddress(), await usdc.getAddress(), await oracle.getAddress(), feeder.address
   );
-  const vault = await deployC("PolicyVault", owner.address, await lend.getAddress(), await pool.getAddress());
-  const naked = await deployC("PolicyVault", owner.address, await lend.getAddress(), await pool.getAddress());
+  const vault = await deployC("PolicyVault", owner.address, await lend.getAddress(), await pair.getAddress());
+  const naked = await deployC("PolicyVault", owner.address, await lend.getAddress(), await pair.getAddress());
 
   // 3. Wiring and liquidity
   console.log("\nSetting up…");
-  await send("pool may mint tUSDC", usdc.setMinter(await pool.getAddress(), true));
-  await send("pool may mint tWETH", weth.setMinter(await pool.getAddress(), true));
-  await send("pool depth 60 WETH", pool.setDepth(E(60)));
+  await send("pool keeper may mint tUSDC", usdc.setMinter(await pool.getAddress(), true));
+  await send("pool keeper may mint tWETH", weth.setMinter(await pool.getAddress(), true));
+  await send("seed Uniswap V2 pair: 60 WETH at oracle price", pool.setDepth(E(60)));
   await send("pool keeper = oracle", pool.setKeeper(await oracle.getAddress()));
   await send("oracle syncs pool on every update", oracle.setSyncTarget(await pool.getAddress()));
   await send("lend liquidity 1M tUSDC", usdc.mint(await lend.getAddress(), U(1_000_000)));
@@ -105,7 +109,9 @@ async function main() {
       weth: await weth.getAddress(),
       oracle: await oracle.getAddress(),
       lend: await lend.getAddress(),
-      pool: await pool.getAddress(),
+      pool: await pair.getAddress(), // Uniswap V2 pair
+      poolKeeper: await pool.getAddress(),
+      uniswapV2Factory: await factory.getAddress(),
       vault: await vault.getAddress(),
       unprotectedVault: await naked.getAddress(),
     },

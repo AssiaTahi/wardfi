@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {MiniLend, IWithdrawCallback} from "./MiniLend.sol";
-import {DemoPool} from "./DemoPool.sol";
+import {IUniswapV2Pair} from "./interfaces/IUniswapV2Pair.sol";
 import {DemoOracle} from "./DemoOracle.sol";
 
 /// @title WardFi Policy Vault
@@ -15,7 +15,7 @@ import {DemoOracle} from "./DemoOracle.sol";
 ///  - repay is capped at what reaches the target HF, and at 20% of the debt
 ///    per day unless HF < 1.05 (emergency);
 ///  - deleverage is allowed only below HF 1.05, must not overshoot the target,
-///    sells only in the pool fixed at deployment, and the minimum price is
+///    sells only in the Uniswap V2 pair fixed at deployment, and the minimum price is
 ///    computed here from the oracle (max slippage = liquidation penalty − 1%).
 /// A stolen agent key therefore cannot withdraw, force a loss-making sale,
 /// or route a trade through another pool.
@@ -30,7 +30,8 @@ contract PolicyVault is IWithdrawCallback {
 
     address public immutable owner;
     MiniLend public immutable lend;
-    DemoPool public immutable pool;
+    IUniswapV2Pair public immutable pool; // Uniswap V2 WETH/USDC pair
+    bool private immutable _wethIsToken0;
     DemoOracle public immutable oracle;
     IERC20 public immutable weth;
     IERC20 public immutable usdc;
@@ -64,14 +65,20 @@ contract PolicyVault is IWithdrawCallback {
         _;
     }
 
-    constructor(address owner_, MiniLend lend_, DemoPool pool_) {
+    constructor(address owner_, MiniLend lend_, IUniswapV2Pair pool_) {
         owner = owner_;
         lend = lend_;
         pool = pool_;
         oracle = lend_.oracle();
         weth = lend_.collateral();
         usdc = lend_.debtToken();
-        require(address(pool_.weth()) == address(weth) && address(pool_.usdc()) == address(usdc), "pool mismatch");
+        address t0 = pool_.token0();
+        address t1 = pool_.token1();
+        require(
+            (t0 == address(weth) && t1 == address(usdc)) || (t0 == address(usdc) && t1 == address(weth)),
+            "pool mismatch"
+        );
+        _wethIsToken0 = t0 == address(weth);
         maxSlippageBps = lend_.PENALTY_BPS() - 100;
     }
 
@@ -211,8 +218,14 @@ contract PolicyVault is IWithdrawCallback {
     function onCollateralWithdrawn(uint256 amount, bytes calldata) external override {
         require(msg.sender == address(lend) && _deleveraging, "unauthorized");
         uint256 minOut = minOutFor(amount);
-        weth.forceApprove(address(pool), amount);
-        uint256 out = pool.swap(amount, true, minOut, address(this));
+        // Uniswap V2 swap: quote on the pair's reserves (0.3% fee), send WETH in, take USDC out.
+        (uint112 r0, uint112 r1,) = pool.getReserves();
+        (uint256 rIn, uint256 rOut) = _wethIsToken0 ? (uint256(r0), uint256(r1)) : (uint256(r1), uint256(r0));
+        uint256 inWithFee = amount * 997;
+        uint256 out = (inWithFee * rOut) / (rIn * 1000 + inWithFee);
+        require(out >= minOut, "slippage");
+        weth.safeTransfer(address(pool), amount);
+        pool.swap(_wethIsToken0 ? 0 : out, _wethIsToken0 ? out : 0, address(this), "");
         _lastOut = out;
         usdc.forceApprove(address(lend), out);
         lend.repay(address(this), out);

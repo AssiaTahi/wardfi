@@ -1,6 +1,7 @@
 // Agent decision logic — local only (no keys, no testnet, no LLM call).
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
+const { deployUniswapV2 } = require("../scripts/lib/uniswap-v2");
 const { computeOptions, allowedOptions, fallbackChoice, liquidationRisk, poolOut, hfOf } = require("../agent/options");
 
 // A position like the demo: 1 WETH collateral, 792 USDC debt.
@@ -121,13 +122,14 @@ describe("Agent decision logic", function () {
   });
 
   describe("the agent's simulation matches the contracts", function () {
-    it("poolOut() equals DemoPool.getAmountOut() on-chain", async function () {
+    it("poolOut() equals Uniswap V2 getAmountOut on the real pair", async function () {
       const [owner] = await ethers.getSigners();
       const Token = await ethers.getContractFactory("MockERC20");
       const usdc = await Token.deploy("USDC", "USDC", 6);
       const weth = await Token.deploy("WETH", "WETH", 18);
       const oracle = await (await ethers.getContractFactory("DemoOracle")).deploy(owner.address, 1000n * 10n ** 8n);
-      const pool = await (await ethers.getContractFactory("DemoPool")).deploy(weth, usdc, oracle, owner.address);
+      const { pair } = await deployUniswapV2(owner, await weth.getAddress(), await usdc.getAddress());
+      const pool = await (await ethers.getContractFactory("V2PoolKeeper")).deploy(pair, weth, usdc, oracle, owner.address);
       await usdc.setMinter(pool, true);
       await weth.setMinter(pool, true);
       await pool.setDepth(ethers.parseEther("6"));

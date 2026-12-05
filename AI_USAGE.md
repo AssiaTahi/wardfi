@@ -26,10 +26,10 @@ hand. My part was to direct, decide, review, run and test.
 | Files | Written by | My part |
 |---|---|---|
 | [docs/SPEC.md](docs/SPEC.md) | Claude Code, from the design I chose | Every design decision in it: thresholds, limits, budget logic, what the agent may do |
-| [contracts/](contracts/): `PolicyVault`, `MiniLend`, `DemoPool`, `DemoOracle`, `MockERC20`, `Ping` | Claude Code | Rules to enforce, reviewed the behaviour, deployed and tested on Hedera testnet |
+| [contracts/](contracts/): `PolicyVault`, `MiniLend`, `V2PoolKeeper` (Uniswap V2 keeper), `DemoOracle`, `MockERC20`, `Ping` | Claude Code | Rules to enforce, reviewed the behaviour, deployed and tested on Hedera testnet |
 | [agent/](agent/): monitoring loop, options, policy, Claude call, fallback, HCS, notifications, liquidator, feeder | Claude Code | Decision rules and thresholds, Discord alerts instead of Telegram, ran every demo and reported what looked wrong |
 | [prompts/agent_system.md](prompts/agent_system.md): the agent's system prompt | Claude Code | Reviewed it; asked for the rule "the model may only quote figures computed by code" |
-| [test/](test/): 33 tests | Claude Code | Asked for the stolen-key and duel cases; ran them |
+| [test/](test/): 34 tests | Claude Code | Asked for the stolen-key and duel cases; ran them |
 | [docs/index.html](docs/index.html), [dashboard/server.js](dashboard/server.js): dashboard | Claude Code | Watched it during demos and asked for fixes (flicker, colours, labels); enabled the public version on GitHub Pages |
 | [scripts/](scripts/): deploy, reset, keys, HCS topic, ERC-8004 registration, stolen-key demo | Claude Code | Created the Hedera accounts, held the keys, approved and ran each on-chain step |
 | [.github/workflows/tests.yml](.github/workflows/tests.yml) | Claude Code | Committed it on github.com (my token cannot push workflow files) |

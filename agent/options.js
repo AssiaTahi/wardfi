@@ -9,7 +9,7 @@ function hfOf(collateral, debt, price) {
   return debt <= 0 ? Infinity : (collateral * price * LIQ.LT) / debt;
 }
 
-// Same formula as DemoPool.getAmountOut (x·y=k, 0.3% fee)
+// Same formula as Uniswap V2 getAmountOut (x·y=k, 0.3% fee), used by PolicyVault on the pair
 function poolOut(wethIn, pool) {
   const inWithFee = wethIn * (1 - LIQ.POOL_FEE);
   return (inWithFee * pool.usdc) / (pool.weth + inWithFee);

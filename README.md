@@ -89,13 +89,14 @@ Contract addresses: [deployments/hedera.json](deployments/hedera.json).
 ```mermaid
 flowchart LR
   O[DemoOracle<br/>live price / scripted crash] --> L[MiniLend]
-  O --> P[DemoPool x·y=k]
+  O -- re-centres in the same tx --> K[V2PoolKeeper]
+  K -- mint/burn + sync --> P[Uniswap V2 pair<br/>tWETH/tUSDC]
   A[WardFi agent] -- reads HF, budget, pool --> L
   A -- options + state --> C[Claude<br/>JSON schema]
   C -- option_id + reason --> A
   A -- rescueRepay / rescueDeleverage --> V[Policy Vault]
-  V -- repay / sell in fixed pool --> L
-  V --> P
+  V -- repay --> L
+  V -- swap in the fixed pair --> P
   A -- every decision + heartbeat --> H[HCS topic]
   A -- alerts --> D[Discord]
   X[Liquidator bot] -- liquidate HF < 1 --> L
@@ -105,7 +106,7 @@ flowchart LR
 |---|---|
 | Policy Vault — holds the position and the rescue budget, enforces the agent's limits | [contracts/PolicyVault.sol](contracts/PolicyVault.sol) |
 | Minimal lending market (80% liquidation threshold, 8% penalty, 50% close factor) | [contracts/MiniLend.sol](contracts/MiniLend.sol) |
-| Constant-product pool (0.3% fee) | [contracts/DemoPool.sol](contracts/DemoPool.sol) |
+| **Uniswap V2** pair (Uniswap's own Factory and Pair, published bytecode) and its demo keeper | [scripts/lib/uniswap-v2.js](scripts/lib/uniswap-v2.js), [contracts/V2PoolKeeper.sol](contracts/V2PoolKeeper.sol), [contracts/interfaces/IUniswapV2Pair.sol](contracts/interfaces/IUniswapV2Pair.sol) |
 | Demo oracle, one source for protocol, guardian and liquidator | [contracts/DemoOracle.sol](contracts/DemoOracle.sol) |
 | Agent loop: monitor → options → decide → simulate → act → notify → log | [agent/index.js](agent/index.js) |
 | Option computation and simulation (deterministic) | [agent/options.js](agent/options.js) |
@@ -163,6 +164,26 @@ Tested in [test/wardfi.test.js](test/wardfi.test.js) (18 contract tests) and
 *"repay is refused if the price recovered since the agent read it"*,
 *"deleverage is refused if the pool price is stale and too low vs the oracle"*, and the duel.
 
+### Uniswap V2 integration
+
+The Policy Vault's emergency sale is a **real Uniswap V2 swap**. The vault is bound at deployment to
+one `UniswapV2Pair` (tWETH/tUSDC), deployed on Hedera testnet from Uniswap's own `UniswapV2Factory`
+(published bytecode of `@uniswap/v2-core` 1.0.1, unmodified; no router needed).
+
+- **Swap** ([PolicyVault.sol](contracts/PolicyVault.sol), `onCollateralWithdrawn`): the vault reads
+  `getReserves()`, quotes with Uniswap V2's formula (0.3% fee), refuses if the quote is below its own
+  minimum (oracle price − 7%), transfers the WETH to the pair and calls `pair.swap(...)`. A stolen
+  agent key cannot pick another pool or a worse price.
+- **Simulation** ([agent/options.js](agent/options.js), `poolOut`): the agent simulates each sale with
+  the same formula; a test checks it against the pair on-chain ([test/agent.test.js](test/agent.test.js)).
+- **Demo keeper** ([V2PoolKeeper.sol](contracts/V2PoolKeeper.sol)): a testnet has no arbitrageurs, so
+  each oracle update re-centres the pair on the new price in the same transaction (mint or burn the
+  test tokens held by the pair, then `pair.sync()`). The first call seeds the pair through `pair.mint`.
+  On mainnet, arbitrageurs do this job and the keeper is not needed.
+- Deployment: [scripts/lib/uniswap-v2.js](scripts/lib/uniswap-v2.js); migration of the live demo:
+  [scripts/migrate-uniswap-v2.js](scripts/migrate-uniswap-v2.js). Addresses: `pool` (the pair),
+  `poolKeeper` and `uniswapV2Factory` in [deployments/hedera.json](deployments/hedera.json).
+
 ### Why Hedera
 
 - **HCS** gives a cheap, ordered, public audit trail of every agent decision and heartbeat.
@@ -182,10 +203,10 @@ Requirements: Node 20+, a Hedera testnet account (ECDSA) with test HBAR, an Anth
 npm install
 cp .env.example .env        # fill OWNER_PRIVATE_KEY, HEDERA_ACCOUNT_ID, ANTHROPIC_API_KEY
 npx hardhat compile
-npx hardhat test            # 33 tests (contracts + agent logic), no keys needed
+npx hardhat test            # 34 tests (contracts + agent logic), no keys needed
 
 node scripts/gen-keys.js                           # separate keys for agent / liquidator / feeder
-npx hardhat run scripts/deploy.js --network hedera # funds the role accounts with HBAR, deploys all
+npx hardhat run scripts/deploy.js --network hedera # funds the role accounts with HBAR, deploys all (incl. Uniswap V2)
 node scripts/create-topic.js                       # HCS audit topic
 node scripts/register-erc8004.js                   # ERC-8004 identity (official registry on Hedera testnet)
 
@@ -210,8 +231,8 @@ Useful env: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`; the demo uses `claude
 ## Limits (honest)
 
 - **Demo oracle and demo market.** In production WardFi would read the lending protocol's own
-  oracle and act on a real market. The demo pool is re-centred on the oracle at each price update
-  (standing in for arbitrageurs, which a testnet does not have).
+  oracle and act on a real market. The Uniswap V2 pair is real, but its liquidity is test tokens, and it is
+  re-centred on the oracle at each price update (standing in for arbitrageurs, which a testnet does not have).
 - **If the agent is down, the position is not protected.** The dashboard shows the "last sign of
   life" (HCS heartbeat); an external watchdog is listed below.
 - The risk score for "do nothing" is a simple heuristic, not a price model.
@@ -240,7 +261,8 @@ Useful env: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`; the demo uses `claude
 ## What is new vs. reused
 
 **Written during the hackathon (Dec 3–6, 2026), from scratch:**
-- All contracts in [contracts/](contracts/): `PolicyVault`, `MiniLend`, `DemoPool`, `DemoOracle`, `MockERC20`, `Ping`.
+- All contracts in [contracts/](contracts/): `PolicyVault`, `MiniLend`, `V2PoolKeeper`, `DemoOracle`, `MockERC20`, `Ping`
+  (and the minimal `IUniswapV2Pair` interface). Until Dec 5 a homemade `DemoPool` (x·y=k) stood where the Uniswap V2 pair is now.
 - The agent ([agent/](agent/)): monitoring loop, option computation and simulation, decision policy,
   Claude integration, fallback rule, HCS logging, notifications, liquidator bot, oracle feeder.
 - The dashboard ([docs/index.html](docs/index.html), [dashboard/server.js](dashboard/server.js)), all scripts ([scripts/](scripts/)), the tests ([test/](test/)),
@@ -249,6 +271,8 @@ Useful env: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`; the demo uses `claude
 
 **Reused (third-party, not written by me):**
 - [OpenZeppelin Contracts 5](https://github.com/OpenZeppelin/openzeppelin-contracts) — ERC-20, Ownable, SafeERC20.
+- [Uniswap V2 core](https://github.com/Uniswap/v2-core) (`@uniswap/v2-core` 1.0.1, GPL-3.0) — `UniswapV2Factory` and
+  `UniswapV2Pair` deployed from Uniswap's published bytecode, unmodified; we call them through our own interface.
 - [Hardhat](https://hardhat.org/) and [ethers.js](https://docs.ethers.org/) — build, test, deploy.
 - [Anthropic SDK](https://github.com/anthropics/anthropic-sdk-typescript) and Claude models — decisions at runtime.
 - [Hedera SDK](https://github.com/hiero-ledger/hiero-sdk-js) — HCS topic and messages.
