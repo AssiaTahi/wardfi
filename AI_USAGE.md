@@ -55,10 +55,14 @@ Some of these choices went against the first proposal.
 | Dec 4 | The AI **may only quote figures computed by code**, and the "risk" is called a **risk score** (a heuristic, not a probability), suggested by the reviewer and applied everywhere |
 | Dec 4 | Which partner prizes to apply for and which to drop (ENS: another chain; ParticleCS: would replace the core) |
 
-**Handled only by me, never by an AI:** all private keys and API keys (kept in a local `.env` that
-is never committed and never shown to the assistant), the Hedera testnet account, the Anthropic API
-key, the Discord webhook, the GitHub repository settings, and the choice of which partner prizes to
-apply for.
+**Keys.** I created the owner account's private key, the Anthropic API key and the Discord webhook
+myself, and pasted them into a local `.env` file. The three role keys (agent, liquidator, oracle
+feeder) were generated on my machine by [scripts/gen-keys.js](scripts/gen-keys.js), which writes them
+straight into `.env` and prints only the public addresses. No key value was ever shown to the AI; the
+scripts read them from `.env` to sign transactions. The `.env` file is never committed to GitHub.
+
+**Handled only by me, never by an AI:** the Hedera testnet account, the GitHub repository settings,
+and the choice of which partner prizes to apply for.
 
 ## AI inside the product
 

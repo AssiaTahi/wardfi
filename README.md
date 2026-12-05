@@ -10,7 +10,8 @@
 <sub>Source: my own read-only study for an earlier liquidation bot (on Base, where that bot ran):
 13,612 Morpho Blue liquidations on Base from Oct 19 to Nov 18, 2026, read from on-chain logs through
 an archive RPC; bonus = repaid × (LIF − 1) at the oracle price of the block; bad-debt cases excluded.
-Liquidation penalties are the same problem on every chain with lending markets, Hedera included.</sub>
+Liquidation penalties are the same problem on every chain with lending markets, Hedera included.
+Own study (method above).</sub>
 
 WardFi watches a lending position's health factor (HF). When it gets risky, deterministic code
 computes and simulates every rescue option, **Claude chooses one and explains why**, and the
