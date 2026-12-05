@@ -57,9 +57,9 @@ crash goes, so they differ between runs; the WardFi side was never liquidated.
 | 2 · Dec 4, 10:31 · with budget | Claude Haiku | liquidated 2×, **$49.53** penalties | 0 liquidations · repaid from budget, **$0** loss |
 | 3 · Dec 4, 17:49 · with budget (screenshot above) | Claude Opus | liquidated 1×, **$33.04** penalties | 0 liquidations · repaid from budget, **$0** loss |
 | 4 · Dec 5, 11:11 · with budget · Uniswap V2 | Claude Opus | liquidated 1×, **$29.91** penalties | 0 liquidations · repaid from budget, **$0** loss |
-| 5 · Dec 5, 11:26 · no rescue budget · Uniswap V2 | Claude Opus, then the HF < 1.02 rule | liquidated 1×, **$30.06** penalties | 0 liquidations · sold 0.529 WETH **on the Uniswap V2 pair**, 1.01 → 1.40, cost **1.17%** (~$5.9) |
+| 5 · Dec 5, 11:26 · no rescue budget · Uniswap V2 | Claude Opus, then the HF < 1.02 rule | liquidated 1×, **$30.06** penalties | 0 liquidations · sold 0.529 WETH **on the Uniswap V2 pair**, 1.01 → 1.40, cost **$5.87** (1.17% of the WETH's oracle value) |
 
-Runs 1–3 sold on the earlier homemade pool; runs 4–5 on the Uniswap V2 pair (same depth, 60 WETH).
+Runs 1–3 sold on the earlier homemade pool; runs 4–5 on the Uniswap V2 pair. Both held 60 WETH, re-centred on the oracle price.
 An earlier no-budget run on Dec 5 (11:18) made the same sale, but its notification showed a stale
 HF read; the agent now takes the HF from the vault's event in the transaction receipt.
 
@@ -67,21 +67,20 @@ On-chain evidence:
 
 - **Run 5, Uniswap V2 swap**: budget empty, the agent asks the owner at HF 1.04, then at HF 1.01 the
   vault sells 0.529 WETH for 496.25 USDC through `UniswapV2Pair.swap` (pair events `Swap` and `Sync`
-  in the receipt), HF 1.01 → 1.40:
+  in the receipt), HF 1.01 → 1.40. At the oracle price the WETH sold was worth $502.12, so the sale
+  cost $5.87 (1.17%), Uniswap's 0.3% fee included; the vault's floor was $466.97 (oracle − 7%):
   [tx](https://hashscan.io/testnet/transaction/0x9c0b4a804602594647df44df5e7f0e1dcdd633409a41f4fc1206828b7a7289f9) ·
   liquidator hits the unprotected twin, $30.06:
   [tx](https://hashscan.io/testnet/transaction/0x0e05743b273a44e7f1f3d2475f87fb6ee82e4e976b05031dc074ca9680d79ad2)
 
-Runs 1–2:
-
-- Agent repays from its rescue budget, HF 1.14 → 1.40:
-  [tx](https://hashscan.io/testnet/transaction/0xa8c66a61018b083337b220cb37750b47dbcc7d12dcbc08c6d6ae00f7abe14542)
-- Emergency repay at HF 1.04 → 1.21:
-  [tx](https://hashscan.io/testnet/transaction/0x6bb2124f76a4973a7d550a4fee2f020d71a600a8f5041292f3f4523ce6b53d11)
-- Budget exhausted: agent **asks the owner** at HF 1.04, then HF < 1.02 overrides the wait and it
-  **sells collateral** 1.01 → 1.40 for $6.44:
+- **Run 1** (no budget, 10:23): agent **asks the owner** at HF 1.04, then HF < 1.02 overrides the
+  wait and it **sells collateral** 1.01 → 1.40 for $6.44:
   [tx](https://hashscan.io/testnet/transaction/0xff0a2d4366c39e4d7b018cd4f269cabec7215fed4d249a607af2cc05e065ebf9)
-- Liquidator hits the unprotected twin, $33.02 and $16.51 penalties:
+- **Run 2** (with budget, 10:31–10:34): agent repays from its rescue budget, HF 1.14 → 1.40:
+  [tx](https://hashscan.io/testnet/transaction/0xa8c66a61018b083337b220cb37750b47dbcc7d12dcbc08c6d6ae00f7abe14542);
+  later emergency repay at HF 1.04 → 1.21:
+  [tx](https://hashscan.io/testnet/transaction/0x6bb2124f76a4973a7d550a4fee2f020d71a600a8f5041292f3f4523ce6b53d11)
+- **Run 2**, liquidator hits the unprotected twin, $33.02 and $16.51 penalties:
   [tx 1](https://hashscan.io/testnet/transaction/0x04b60b804c49f5d34fe97783f50091e59462ebedc84452c3bca9c37352533896),
   [tx 2](https://hashscan.io/testnet/transaction/0x31afa9942b78b8ec6992abbc6c71dfd4e405d33faefde1dc2aa7095a3bb23fa0)
 - **Stolen agent key, live on Hedera**: 7 attacks sent on-chain with the agent's key (withdraw
@@ -172,8 +171,8 @@ cannot hurt the owner:
   max slippage = liquidation penalty − 1% (7%), pool fee included.
 - Owner pause stops the agent.
 
-Tested in [test/wardfi.test.js](test/wardfi.test.js) (18 contract tests) and
-[test/agent.test.js](test/agent.test.js) (15 agent-logic tests) — 33 in total, run on every push. Including:
+Tested in [test/wardfi.test.js](test/wardfi.test.js) (19 contract tests) and
+[test/agent.test.js](test/agent.test.js) (15 agent-logic tests) — 34 in total, run on every push. Including:
 *"stolen agent key cannot withdraw budget, collateral, borrow, or change settings"*,
 *"cannot force a loss-making sale while the position is safe"*,
 *"repay is refused if the price recovered since the agent read it"*,
@@ -218,7 +217,7 @@ On Hedera testnet:
   points to its audit trail and its Policy Vault, so anyone can check who acted and under which rules.
 - **Fixed, low fees**: a guardian that may need to act during a crash has predictable costs.
 - Transactions are ordered by consensus, with no gas-price priority auction: a liquidator cannot
-  outbid the guardian to get in front of it.
+  buy priority by paying higher fees. Both can still race for the same consensus round (see Limits).
 
 ---
 
@@ -274,8 +273,9 @@ Useful env: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`; the demo uses `claude
   deterministic rule at once instead of waiting seconds for the model), and the rescue budget lets
   it act early, at HF 1.15. Seen on testnet with an artificial gap; fixed in the demo scenario.
 - **Shallow pool**: when a sale back to 1.40 would cost more than the vault allows (oracle − 7%),
-  the agent lowers its target (1.30 → 1.20 → 1.10 → 1.05). Tested on Hedera with a 6 WETH pool:
-  1.01 → 1.10 first, then 1.035 → 1.40 at the next step.
+  the agent lowers its target (1.30 → 1.20 → 1.10 → 1.05). Each new sale starts again from 1.40.
+  Tested on Hedera with a 6 WETH pool: the first sale only reached 1.10 (1.01 → 1.10); at the next
+  price step the debt was smaller, so the sale needed to reach 1.40 fit within the limit (1.035 → 1.40).
 
 ## Later (ideas not in scope for the hackathon)
 
@@ -316,6 +316,6 @@ See [AI_USAGE.md](AI_USAGE.md) and [prompts/](prompts/).
 
 ## License
 
-MIT — see [LICENSE](LICENSE). If third-party code with its own license
-(e.g. Uniswap V2, GPL-3.0) is added, it will live in its own folder with its
-original license file, and be listed here.
+MIT — see [LICENSE](LICENSE). Third-party code is not copied into this repository: Uniswap V2
+core (GPL-3.0) is an npm dependency (`@uniswap/v2-core`, with its own license file), deployed
+unmodified from its published build and called through our own MIT interface.
