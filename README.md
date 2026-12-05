@@ -31,7 +31,7 @@ Built for ETHGlobal **Agentic Markets** (Dec 2026) — Hedera *Smartest DeFi Age
 | | |
 |---|---|
 | 🌐 **Live dashboard** | **[assiatahi.github.io/wardfi](https://assiatahi.github.io/wardfi/)** — public, read-only, rebuilt in your browser from Hedera testnet data only (positions via JSON-RPC, decisions from HCS, liquidations from the mirror node). Shows the latest demo run. |
-| 🎥 Demo video | *(link added at submission)* |
+| 🎥 Demo video | On the project's ETHGlobal showcase page: **[ethglobal.com/showcase/wardfi-m157g](https://ethglobal.com/showcase/wardfi-m157g)** (3:34, my own voice, English subtitles; the filmed duel is run 6 below) |
 | 🧾 HCS audit trail (every decision + heartbeat) | [topic 0.0.11717279 on HashScan](https://hashscan.io/testnet/topic/0.0.11717279) |
 | 🔐 Stolen agent key: 7 attacks refused on-chain | [docs/stolen-key-demo.md](docs/stolen-key-demo.md) |
 | 🪪 ERC-8004 identity | agent **#244** in the official registry on Hedera testnet — [registration tx](https://hashscan.io/testnet/transaction/0xa4977906e4af9f62849c97c8f3052d7b1341d6b17908eb2b68baf2bef2b7bd88) |
