@@ -13,8 +13,9 @@ ETHGlobal asks projects to say where and how AI tools were used. This page does 
 ## Timeline: what happened before the start
 
 - Before the official start, I brainstormed the idea and its main parameters in chat. No code,
-  files or designs were created before Dec 3, 18:00 CET: first file 18:01, first commit 19:02.
-  The written specification ([docs/SPEC.md](docs/SPEC.md)) was created at 18:49.
+  files or designs were created before the official start on Dec 3, 2026 at 18:00 Paris time (CET).
+  Work started at 18:01 (first file); first commit at 19:02. The written specification
+  ([docs/SPEC.md](docs/SPEC.md)) was created at 18:49.
 - Nothing comes from my earlier liquidation bot except the idea, the experience and the market study
   quoted at the top of the README. No code was copied from it.
 

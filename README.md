@@ -188,6 +188,9 @@ The vault is bound at deployment to one tWETH/tUSDC pair and calls it directly (
 Our MIT contracts never import Uniswap code: they call the pair through our own interface
 ([IUniswapV2Pair.sol](contracts/interfaces/IUniswapV2Pair.sol)).
 
+Built during the hackathon: work on WardFi started on Dec 3, 2026 at 18:01 Paris time (CET), right
+after the official start at 18:00; first commit at 19:02. The Uniswap V2 integration was added on Dec 5, 2026.
+
 On Hedera testnet:
 [UniswapV2Factory](https://hashscan.io/testnet/contract/0xb8A375fE47648a3136F908bF1896A94Bbec5C6fe) ·
 [UniswapV2Pair tWETH/tUSDC](https://hashscan.io/testnet/contract/0x25A0b1ee502eDc981A74Ef98539F8a6a03730848) ·
@@ -284,7 +287,8 @@ Useful env: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`; the demo uses `claude
 
 ## What is new vs. reused
 
-**Written during the hackathon (Dec 3–6, 2026), from scratch:**
+**Written during the hackathon, from scratch.** Work started on Dec 3, 2026 at 18:01 Paris time (CET),
+right after the official start at 18:00; first commit at 19:02.
 - All contracts in [contracts/](contracts/): `PolicyVault`, `MiniLend`, `V2PoolKeeper`, `DemoOracle`, `MockERC20`, `Ping`
   (and the minimal `IUniswapV2Pair` interface). Until Dec 5 a homemade `DemoPool` (x·y=k) stood where the Uniswap V2 pair is now.
 - The agent ([agent/](agent/)): monitoring loop, option computation and simulation, decision policy,
