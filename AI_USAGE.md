@@ -2,6 +2,10 @@
 
 ETHGlobal asks projects to say where and how AI tools were used. This page does that file by file.
 
+## My role
+
+I directed and supervised the whole project. I used two AI assistants, Claude Code to write the code and Claude (claude.ai) to review it, and I made them check each other. This process caught real mistakes from both assistants. I created the accounts and the main keys, ran and checked every demo on Hedera testnet, and recorded the video with my own voice. The code was written by Claude Code under my direction; the design decisions, the supervision and the final choices are mine.
+
 ## Tools
 
 | Tool | Used for |
