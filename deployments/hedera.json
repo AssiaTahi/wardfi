@@ -14,8 +14,8 @@
     "oracle": "0xC9A85B52306D222769afC3a7a3a836C24b9C05f4",
     "lend": "0xE750b2B5CBDbfad3515c9E42E0E6BAdb95699f7c",
     "pool": "0x25A0b1ee502eDc981A74Ef98539F8a6a03730848",
-    "vault": "0xC6B524405e8c35EdBE83353564C0f4f89B4b4535",
-    "unprotectedVault": "0x6158B31DAEd3CfaA7323E9d868e236FE102c1976",
+    "vault": "0xe44dC03010de7F4f2Ac782324F76ef128cE9e88D",
+    "unprotectedVault": "0x6A14122DD3fb3398faE8812f50a218e42CB28c34",
     "poolKeeper": "0x6B7c599b02AB2D4E44211Bbee78Ede1dBDb97C74",
     "uniswapV2Factory": "0xb8A375fE47648a3136F908bF1896A94Bbec5C6fe"
   },
@@ -92,9 +92,17 @@
     {
       "vault": "0x3E68F556A4d5D95bDaF2DcEbef4b84d9AffD74Fa",
       "unprotectedVault": "0x98FCCEa94E0A87ce231AFAA1AbC2A09AEf27E3A8"
+    },
+    {
+      "vault": "0xC6B524405e8c35EdBE83353564C0f4f89B4b4535",
+      "unprotectedVault": "0x6158B31DAEd3CfaA7323E9d868e236FE102c1976"
+    },
+    {
+      "vault": "0xC1B384f7C4e382e99e424119F1da968067470fC1",
+      "unprotectedVault": "0x56c146dCB37f53542Ad61f933669464f178D3B09"
     }
   ],
-  "resetAt": "2026-12-05T10:26:10.573Z",
+  "resetAt": "2026-12-05T14:52:26.840Z",
   "erc8004": {
     "identityRegistry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
     "agentId": 244,

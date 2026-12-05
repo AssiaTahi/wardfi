@@ -40,7 +40,7 @@ hand. My part was to direct, decide, review, run and test.
 | [.github/workflows/tests.yml](.github/workflows/tests.yml) | Claude Code | Committed it on github.com (my token cannot push workflow files) |
 | [agent-card/](agent-card/): ERC-8004 card and logo | Claude Code | Registered the agent (#244) from my owner account |
 | README.md, this file, [docs/stolen-key-demo.md](docs/stolen-key-demo.md) | Claude Code | Reviewed the content, with the help of Claude on claude.ai |
-| Demo video (recorded Dec 5) | **Me** | My own voice and screen recording; Claude Code helps with the script and the English subtitles |
+| Demo video (recorded Dec 5) | **Me** | Recorded: my own voice and my screen recording of the live duel (run 6 in the README). Claude Code helped with the script, the English subtitles and the editing (FFmpeg) |
 
 ## Decisions I made
 
@@ -65,7 +65,7 @@ feeder) were generated on my machine by [scripts/gen-keys.js](scripts/gen-keys.j
 straight into `.env` and prints only the public addresses. No key value was ever shown to the AI; the
 scripts read them from `.env` to sign transactions. The `.env` file is never committed to GitHub.
 
-**Handled only by me, never by an AI:** the Hedera testnet account, the GitHub repository settings,
+**Done by me:** the Hedera testnet account, the GitHub repository settings,
 and the choice of which partner prizes to apply for.
 
 ## AI inside the product

@@ -10,8 +10,8 @@
 <sub>Source: my own read-only study for an earlier liquidation bot (on Base, where that bot ran):
 13,612 Morpho Blue liquidations on Base from Oct 19 to Nov 18, 2026, read from on-chain logs through
 an archive RPC; bonus = repaid × (LIF − 1) at the oracle price of the block; bad-debt cases excluded.
-Liquidation penalties are the same problem on every chain with lending markets, Hedera included.
-Own study (method above).</sub>
+Own study (method above).
+Liquidation penalties are the same problem on every chain with lending markets, Hedera included.</sub>
 
 WardFi watches a lending position's health factor (HF). When it gets risky, deterministic code
 computes and simulates every rescue option, **Claude chooses one and explains why**, and the
@@ -59,13 +59,23 @@ crash goes, so they differ between runs; the WardFi side was never liquidated.
 | 3 · Dec 4, 17:49 · with budget (screenshot above) | Claude Opus | liquidated 1×, **$33.04** penalties | 0 liquidations · repaid from budget, **$0** loss |
 | 4 · Dec 5, 11:11 · with budget · Uniswap V2 | Claude Opus | liquidated 1×, **$29.91** penalties | 0 liquidations · repaid from budget, **$0** loss |
 | 5 · Dec 5, 11:26 · no rescue budget · Uniswap V2 | Claude Opus, then the HF < 1.02 rule | liquidated 1×, **$30.06** penalties | 0 liquidations · sold 0.529 WETH **on the Uniswap V2 pair**, 1.01 → 1.40, cost **$5.87** (1.17% of the WETH's oracle value) |
+| 6 · Dec 5, 16:35 · small budget (3% of the debt, $21) · Uniswap V2 · **the run filmed for the video** | Claude Opus, then the HF < 1.02 rule | liquidated 1×, **$28.00** penalties | 0 liquidations · repaid the whole budget 1.14 → 1.175, asked the owner at 1.04, then sold 0.529 WETH **on the Uniswap V2 pair**, 1.01 → 1.40, cost **$5.30** (1.17%) |
 
-Runs 1–3 sold on the earlier homemade pool; runs 4–5 on the Uniswap V2 pair. Both held 60 WETH, re-centred on the oracle price.
+Runs 1–3 used the earlier homemade pool (only run 1 sold); runs 4–6 used the Uniswap V2 pair (runs 5 and 6 sold). Both held 60 WETH, re-centred on the oracle price.
 An earlier no-budget run on Dec 5 (11:18) made the same sale, but its notification showed a stale
 HF read; the agent now takes the HF from the vault's event in the transaction receipt.
 
 On-chain evidence:
 
+- **Run 6, the filmed duel** (Dec 5, 16:35–16:38 CET): Claude Opus repays the whole $21 budget at HF 1.14
+  (risk score 95/100), HF → 1.175, "target 1.4 not reached: budget exhausted":
+  [tx](https://hashscan.io/testnet/transaction/0xd37eb4155f13c4e325cd52950dbaab9031d3b9b61ef4090b62beab1b172baa08);
+  asks the owner to top up at HF 1.041; at HF 1.010 the rule sells 0.529 WETH through `UniswapV2Pair.swap`,
+  HF → 1.40, cost $5.30:
+  [tx](https://hashscan.io/testnet/transaction/0xfd251fcd93f783d3a172ac3a5a426520b6caab67bfe44646a11545668a05f047) ·
+  liquidator hits the unprotected twin, $28.00:
+  [tx](https://hashscan.io/testnet/transaction/0x60b495d305caed8ec557c38c708ecfe69fe763932350b6d9dfe113f5a83d451f) ·
+  decisions with reasons on HCS, messages #562 and #564 of [topic 0.0.11717279](https://hashscan.io/testnet/topic/0.0.11717279)
 - **Run 5, Uniswap V2 swap**: budget empty, the agent asks the owner at HF 1.04, then at HF 1.01 the
   vault sells 0.529 WETH for 496.25 USDC through `UniswapV2Pair.swap` (pair events `Swap` and `Sync`
   in the receipt), HF 1.01 → 1.40. At the oracle price the WETH sold was worth $502.12, so the sale
@@ -249,7 +259,7 @@ node scripts/stolen-key-demo.js                    # attacks with the agent key,
 # replay with fresh positions
 npx hardhat run scripts/reset-demo.js --network hedera
 BUDGET_PCT=0 npx hardhat run scripts/reset-demo.js --network hedera   # no budget → ask owner, then sell
-POOL_DEPTH=3 npx hardhat run scripts/reset-demo.js --network hedera   # shallow pool → lower target
+BUDGET_PCT=0 POOL_DEPTH=6 npx hardhat run scripts/reset-demo.js --network hedera   # shallow pool → lower target (the test in Limits)
 ```
 
 Useful env: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`; the demo uses `claude-opus-5-5`),
@@ -275,7 +285,7 @@ Useful env: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`; the demo uses `claude
   it act early, at HF 1.15. Seen on testnet with an artificial gap; fixed in the demo scenario.
 - **Shallow pool**: when a sale back to 1.40 would cost more than the vault allows (oracle − 7%),
   the agent lowers its target (1.30 → 1.20 → 1.10 → 1.05). Each new sale starts again from 1.40.
-  Tested on Hedera with a 6 WETH pool: the first sale only reached 1.10 (1.01 → 1.10); at the next
+  Tested on Hedera with a 6 WETH pool and no budget (`BUDGET_PCT=0 POOL_DEPTH=6`): the first sale only reached 1.10 (1.01 → 1.10); at the next
   price step the debt was smaller, so the sale needed to reach 1.40 fit within the limit (1.035 → 1.40).
 
 ## Later (ideas not in scope for the hackathon)

@@ -3,7 +3,7 @@
 // Usage:
 //   npx hardhat run scripts/reset-demo.js --network hedera
 //   BUDGET_PCT=0 npx hardhat run scripts/reset-demo.js --network hedera   (no rescue budget → deleverage path)
-//   POOL_DEPTH=3 …                                                         (shallow pool, in WETH)
+//   POOL_DEPTH=6 …                                                         (shallow pool, in WETH)
 const hre = require("hardhat");
 const fs = require("fs");
 const path = require("path");
