@@ -42,8 +42,7 @@ async function main() {
   await send("seed the pair: 60 WETH at oracle price", keeper.setDepth(E(60), { gasLimit: 1_000_000 }));
   await send("keeper = oracle", keeper.setKeeper(dep.contracts.oracle));
   await send("oracle re-centres the pair on every update", oracle.setSyncTarget(await keeper.getAddress()));
-  await send("old pool loses mint rights (tUSDC)", usdc.setMinter(oldPool, false));
-  await send("old pool loses mint rights (tWETH)", weth.setMinter(oldPool, false));
+  // The old pool keeps its rights, so rolling back is one tx: oracle.setSyncTarget(oldPool).
 
   dep.previousPools = [...(dep.previousPools || []), { note: "demo x·y=k pool, replaced by Uniswap V2", pool: oldPool }];
   dep.contracts.pool = await pair.getAddress();
