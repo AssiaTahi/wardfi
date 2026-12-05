@@ -59,7 +59,16 @@ async function execute(choice) {
     tx = await c.vault.rescueDeleverage(w, { gasLimit: 2_000_000 });
   } else return null;
   const rc = await tx.wait();
-  return { hash: rc.hash, feeHbar: feeHbar(rc) };
+  // HF after the action, from the vault's own event in this receipt (a read right after the
+  // tx can still hit a relay node that has not seen it yet)
+  let hfAfter = null;
+  for (const l of rc.logs) {
+    try {
+      const ev = c.vault.interface.parseLog(l);
+      if (ev && (ev.name === "RescueRepay" || ev.name === "RescueDeleverage")) hfAfter = Number(ethers.formatEther(ev.args.hfAfter));
+    } catch {}
+  }
+  return { hash: rc.hash, feeHbar: feeHbar(rc), hfAfter };
 }
 
 async function handle(s) {
@@ -157,6 +166,7 @@ async function handle(s) {
       record.amount = d.choice.amount_usdc ?? d.choice.amount_weth;
       mem.lastActionAt = now;
       const after = await readState(c, c.vault);
+      if (tx.hfAfter != null) after.hf = tx.hfAfter;
       record.hfAfter = Number(fmt(after.hf, 4));
       // Explain a target miss (a decision, not a bug)
       if (after.hf < T.TARGET - 0.02) {

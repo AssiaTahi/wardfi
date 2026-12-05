@@ -51,13 +51,28 @@ and liquidates the moment it can, for the 8% penalty. Neither knows what the oth
 Each run starts from fresh positions (`scripts/reset-demo.js`). Penalties depend on how deep the
 crash goes, so they differ between runs; the WardFi side was never liquidated.
 
-| Run (Hedera testnet, Dec 4, CET) | Decisions by | Without WardFi | With WardFi |
+| Run (Hedera testnet, CET) | Decisions by | Without WardFi | With WardFi |
 |---|---|---|---|
-| 1 · 10:23 · no rescue budget | Claude Haiku | liquidated, **$49.44** penalties | 0 liquidations · sold collateral 1.01 → 1.40, cost **$6.44** |
-| 2 · 10:31 · with budget | Claude Haiku | liquidated 2×, **$49.53** penalties | 0 liquidations · repaid from budget, **$0** loss |
-| 3 · 17:49 · with budget (screenshot above) | Claude Opus | liquidated 1×, **$33.04** penalties | 0 liquidations · repaid from budget, **$0** loss |
+| 1 · Dec 4, 10:23 · no rescue budget | Claude Haiku | liquidated, **$49.44** penalties | 0 liquidations · sold collateral 1.01 → 1.40, cost **$6.44** |
+| 2 · Dec 4, 10:31 · with budget | Claude Haiku | liquidated 2×, **$49.53** penalties | 0 liquidations · repaid from budget, **$0** loss |
+| 3 · Dec 4, 17:49 · with budget (screenshot above) | Claude Opus | liquidated 1×, **$33.04** penalties | 0 liquidations · repaid from budget, **$0** loss |
+| 4 · Dec 5, 11:11 · with budget · Uniswap V2 | Claude Opus | liquidated 1×, **$29.91** penalties | 0 liquidations · repaid from budget, **$0** loss |
+| 5 · Dec 5, 11:26 · no rescue budget · Uniswap V2 | Claude Opus, then the HF < 1.02 rule | liquidated 1×, **$30.06** penalties | 0 liquidations · sold 0.529 WETH **on the Uniswap V2 pair**, 1.01 → 1.40, cost **1.17%** (~$5.9) |
 
-On-chain evidence (runs 1–2):
+Runs 1–3 sold on the earlier homemade pool; runs 4–5 on the Uniswap V2 pair (same depth, 60 WETH).
+An earlier no-budget run on Dec 5 (11:18) made the same sale, but its notification showed a stale
+HF read; the agent now takes the HF from the vault's event in the transaction receipt.
+
+On-chain evidence:
+
+- **Run 5, Uniswap V2 swap**: budget empty, the agent asks the owner at HF 1.04, then at HF 1.01 the
+  vault sells 0.529 WETH for 496.25 USDC through `UniswapV2Pair.swap` (pair events `Swap` and `Sync`
+  in the receipt), HF 1.01 → 1.40:
+  [tx](https://hashscan.io/testnet/transaction/0x9c0b4a804602594647df44df5e7f0e1dcdd633409a41f4fc1206828b7a7289f9) ·
+  liquidator hits the unprotected twin, $30.06:
+  [tx](https://hashscan.io/testnet/transaction/0x0e05743b273a44e7f1f3d2475f87fb6ee82e4e976b05031dc074ca9680d79ad2)
+
+Runs 1–2:
 
 - Agent repays from its rescue budget, HF 1.14 → 1.40:
   [tx](https://hashscan.io/testnet/transaction/0xa8c66a61018b083337b220cb37750b47dbcc7d12dcbc08c6d6ae00f7abe14542)
@@ -106,7 +121,7 @@ flowchart LR
 |---|---|
 | Policy Vault — holds the position and the rescue budget, enforces the agent's limits | [contracts/PolicyVault.sol](contracts/PolicyVault.sol) |
 | Minimal lending market (80% liquidation threshold, 8% penalty, 50% close factor) | [contracts/MiniLend.sol](contracts/MiniLend.sol) |
-| **Uniswap V2** pair (Uniswap's own Factory and Pair, published bytecode) and its demo keeper | [scripts/lib/uniswap-v2.js](scripts/lib/uniswap-v2.js), [contracts/V2PoolKeeper.sol](contracts/V2PoolKeeper.sol), [contracts/interfaces/IUniswapV2Pair.sol](contracts/interfaces/IUniswapV2Pair.sol) |
+| **Uniswap V2** pair: official Uniswap V2 contracts, unmodified, deployed by us on Hedera testnet; and its demo keeper | [scripts/lib/uniswap-v2.js](scripts/lib/uniswap-v2.js), [contracts/V2PoolKeeper.sol](contracts/V2PoolKeeper.sol), [contracts/interfaces/IUniswapV2Pair.sol](contracts/interfaces/IUniswapV2Pair.sol) |
 | Demo oracle, one source for protocol, guardian and liquidator | [contracts/DemoOracle.sol](contracts/DemoOracle.sol) |
 | Agent loop: monitor → options → decide → simulate → act → notify → log | [agent/index.js](agent/index.js) |
 | Option computation and simulation (deterministic) | [agent/options.js](agent/options.js) |
@@ -166,9 +181,18 @@ Tested in [test/wardfi.test.js](test/wardfi.test.js) (18 contract tests) and
 
 ### Uniswap V2 integration
 
-The Policy Vault's emergency sale is a **real Uniswap V2 swap**. The vault is bound at deployment to
-one `UniswapV2Pair` (tWETH/tUSDC), deployed on Hedera testnet from Uniswap's own `UniswapV2Factory`
-(published bytecode of `@uniswap/v2-core` 1.0.1, unmodified; no router needed).
+The Policy Vault's emergency sale is a **real Uniswap V2 swap**. It uses the **official Uniswap V2
+contracts, unmodified, deployed by us on Hedera testnet** (`UniswapV2Factory` and `UniswapV2Pair`, from
+the published build of `@uniswap/v2-core` 1.0.1; there is no Uniswap deployment of its own on Hedera).
+The vault is bound at deployment to one tWETH/tUSDC pair and calls it directly (no router needed).
+Our MIT contracts never import Uniswap code: they call the pair through our own interface
+([IUniswapV2Pair.sol](contracts/interfaces/IUniswapV2Pair.sol)).
+
+On Hedera testnet:
+[UniswapV2Factory](https://hashscan.io/testnet/contract/0xb8A375fE47648a3136F908bF1896A94Bbec5C6fe) ·
+[UniswapV2Pair tWETH/tUSDC](https://hashscan.io/testnet/contract/0x25A0b1ee502eDc981A74Ef98539F8a6a03730848) ·
+[V2PoolKeeper](https://hashscan.io/testnet/contract/0x6B7c599b02AB2D4E44211Bbee78Ede1dBDb97C74) ·
+[pair seeded through `pair.mint`](https://hashscan.io/testnet/transaction/0x3d1b333d40400b212764e31efb96d280cb4a9ede3214dd1ba3cd9ddc23633147)
 
 - **Swap** ([PolicyVault.sol](contracts/PolicyVault.sol), `onCollateralWithdrawn`): the vault reads
   `getReserves()`, quotes with Uniswap V2's formula (0.3% fee), refuses if the quote is below its own
@@ -271,8 +295,9 @@ Useful env: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`; the demo uses `claude
 
 **Reused (third-party, not written by me):**
 - [OpenZeppelin Contracts 5](https://github.com/OpenZeppelin/openzeppelin-contracts) — ERC-20, Ownable, SafeERC20.
-- [Uniswap V2 core](https://github.com/Uniswap/v2-core) (`@uniswap/v2-core` 1.0.1, GPL-3.0) — `UniswapV2Factory` and
-  `UniswapV2Pair` deployed from Uniswap's published bytecode, unmodified; we call them through our own interface.
+- [Uniswap V2 core](https://github.com/Uniswap/v2-core) (`@uniswap/v2-core` 1.0.1, GPL-3.0) — official `UniswapV2Factory`
+  and `UniswapV2Pair`, unmodified, deployed by us on Hedera testnet from the published build (npm dependency,
+  not copied into this repo); our contracts call them through our own interface.
 - [Hardhat](https://hardhat.org/) and [ethers.js](https://docs.ethers.org/) — build, test, deploy.
 - [Anthropic SDK](https://github.com/anthropics/anthropic-sdk-typescript) and Claude models — decisions at runtime.
 - [Hedera SDK](https://github.com/hiero-ledger/hiero-sdk-js) — HCS topic and messages.
